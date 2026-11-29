@@ -957,3 +957,34 @@ test("staff: a power bank that did not come out does not use up the day", async 
   assert.equal((await staffRoundTrip(h, "SARA7QK492ZD")).status, 200);
   assert.deepEqual((await h.service.adminOverview()).staffCounts.map((c) => c.count), [1], "the failed one is not counted");
 });
+
+test("admin totals: paid rentals and money after refunds, and free staff rentals with late ones, for 7 and 30 days", async () => {
+  const h = setup(STAFF);
+  // A paid rental out for 2 hours 10 minutes: 3.00 up front plus 6.00 on return.
+  const g = await h.rentUntilActive();
+  h.advance(130 * MIN);
+  h.supplier.simulateReturn(g.row.trade_no);
+  await h.service.pollActive(await h.store.get(g.rentalId));
+  // A paid rental the machine never released: refunded, so not counted.
+  h.supplier.control.neverRelease = true;
+  const s = await h.start();
+  await h.pay((await h.store.get(s.json.rentalId)).stripe_payment_intent_id);
+  h.advance(61000);
+  await h.service.refreshRelease(await h.store.get(s.json.rentalId));
+  h.supplier.control.neverRelease = false;
+  // A staff rental back late, 10 days ago.
+  h.advance(-10 * 24 * HOUR);
+  const st = await h.service.startStaffRental({ station: "AJ1", code: "SARA7QK492ZD" });
+  const row = await h.service.refreshRelease(await h.store.get(st.json.rentalId));
+  h.advance(4 * HOUR);
+  h.supplier.simulateReturn(row.trade_no);
+  await h.service.pollActive(row);
+  h.advance(10 * 24 * HOUR - 4 * HOUR);
+  const { totals } = await h.service.adminOverview();
+  assert.deepEqual(totals[0], { days: 7, paidRentals: 1, takenPence: 900, staffRentals: 0, staffLate: 0 });
+  assert.deepEqual(totals[1], { days: 30, paidRentals: 1, takenPence: 900, staffRentals: 1, staffLate: 1 });
+  const { renderAdmin } = require("../lib/rental/admin-html");
+  const html = renderAdmin(await h.service.adminOverview(), h.config);
+  assert.match(html, /Last 7 days:<\/b> 1 paid rental, £9\.00 · 0 free staff rentals/);
+  assert.match(html, /Last 30 days:<\/b> 1 paid rental, £9\.00 · 1 free staff rental \(1 late\)/);
+});
