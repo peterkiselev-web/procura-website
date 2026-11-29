@@ -844,16 +844,22 @@ test("staff: the database also stops a second open staff rental for the same nam
   await h.store.insert({ ...base, id: "00000000-0000-0000-0000-000000000003", status: S.SETTLED }); // a finished one is fine
 });
 
-test("staff: never expires and is never charged a fee; after the cut-off it is flagged on the admin page with the name", async () => {
+test("staff: free for 3 hours; late is never charged or expired, but it is flagged on the admin page with the name", async () => {
   const h = setup(STAFF);
   const out = await h.service.startStaffRental({ station: "AJ1", code: "SARA7QK492ZD" });
   let row = await h.service.refreshRelease(await h.store.get(out.json.rentalId));
-  h.advance(30 * HOUR); // well past the 12 hour cut-off
+  assert.equal(Date.parse(row.cutoff_at) - Date.parse(row.released_at), 3 * HOUR, "the deadline is the end of the 3 free hours");
+  const view = (await h.service.getStatus({ id: out.json.rentalId, token: out.json.token })).json;
+  assert.equal(view.cutoffLabel, "3 hours");
+  assert.equal(view.cutoffMs, 3 * HOUR);
+  h.advance(2 * HOUR);
+  assert.ok(!(await h.service.adminOverview()).attention.some((a) => a.rental.id === row.id), "not flagged inside the free time");
+  h.advance(28 * HOUR); // well past the free time and the usual 12 hour cut-off
   row = await h.service.pollActive(row);
   assert.equal(row.status, S.ACTIVE, "still open, not expired");
   const admin = await h.service.adminOverview();
   const flagged = admin.attention.find((a) => a.rental.id === row.id);
-  assert.ok(flagged && /staff power bank not back/.test(flagged.why.join(" ")) && /Sara/.test(flagged.why.join(" ")));
+  assert.ok(flagged && /longer than the 3 hours free time/.test(flagged.why.join(" ")) && /Sara/.test(flagged.why.join(" ")));
   // Back at last, 31 hours later: still free.
   h.advance(HOUR);
   h.supplier.simulateReturn(row.trade_no);
@@ -861,7 +867,22 @@ test("staff: never expires and is never charged a fee; after the cut-off it is f
   assert.equal(row.status, S.SETTLED);
   assert.equal(row.fee_pence, 0);
   assert.equal(row.charged_extra_pence, 0);
+  assert.ok(row.flags.includes("staff_late"), "marked as a late return");
+  assert.equal((await h.service.adminOverview()).staffCounts[0].late, 1, "counted as late next to the name");
   assert.equal(stripeCalls(h), 0);
+});
+
+test("staff: back within the free time is not marked late; the free time is a setting", async () => {
+  const h = setup({ ...STAFF, STAFF_FREE_HOURS: "2" });
+  assert.equal((await h.service.getStation("AJ1")).json.staffFreeLabel, "2 hours");
+  const out = await h.service.startStaffRental({ station: "AJ1", code: "SARA7QK492ZD" });
+  let row = await h.service.refreshRelease(await h.store.get(out.json.rentalId));
+  h.advance(HOUR + 50 * MIN);
+  h.supplier.simulateReturn(row.trade_no);
+  row = await h.service.pollActive(row);
+  assert.equal(row.status, S.SETTLED);
+  assert.deepEqual(row.flags, []);
+  assert.equal((await h.service.adminOverview()).staffCounts[0].late, 0);
 });
 
 test("staff: if the machine does not release, it ends cleanly with no refund attempted (nothing was paid)", async () => {

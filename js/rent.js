@@ -92,14 +92,14 @@
     closedLabel: "انتهى",
     closedTitle: "انتهى هذا الإيجار.",
     rentOne: "استأجر باور بانك",
-    staffOpen: "تعمل هنا؟ استخدم رمز الموظف",
+    staffOpen: "الموظفون",
     staffLabel: "الموظفون",
     staffTitle: "باور بانك مجاني، مع شكرنا",
-    staffText: "شكراً لاهتمامك بضيوفنا. قف عند الجهاز وأدخل رمز الموظف الخاص بك، وسيخرج باور بانك. إنه مجاني ولا حاجة إلى بطاقة. يرجى إعادته إلى الجهاز قبل مغادرتك.",
+    staffText: "شكراً لاهتمامك بضيوفنا. قف عند الجهاز وأدخل رمز الموظف الخاص بك، وسيخرج باور بانك. إنه مجاني لمدة تصل إلى <strong data-text=\"staffFree\"></strong> ولا حاجة إلى بطاقة.",
     staffCodeLabel: "رمز الموظف الخاص بك",
     staffButton: "احصل على باور بانك مجاني",
     staffBack: "العودة إلى الدفع",
-    staffActiveRules: "إنه مجاني، لذلك لن يتم خصم أي مبلغ. يرجى إعادته إلى الجهاز قبل مغادرتك ليتمكن الشخص التالي من استخدامه.",
+    staffActiveRules: "إنه مجاني لمدة <strong data-text=\"cutoffLabel\"></strong>. يرجى إعادته إلى الجهاز قبل الساعة <strong data-text=\"deadline\"></strong> ليتمكن الشخص التالي من استخدامه.",
     staffReturned: "شكراً لإعادته. لم يتم خصم أي مبلغ.",
     foot: "تديرها شركة JUKIE Experiences Ltd باسم Procura. <a href=\"/rental-terms\" target=\"_blank\" rel=\"noopener\">شروط الإيجار</a> و<a href=\"/privacy\" target=\"_blank\" rel=\"noopener\">إشعار الخصوصية</a> (بالإنجليزية).",
   };
@@ -181,6 +181,9 @@
   }
   function show(name) {
     Object.keys(panels).forEach(function (k) { panels[k].hidden = k !== name; });
+    // The quiet Staff button only sits under the payment form, and only when staff codes are set up.
+    var staffLink = $("[data-staff-link]");
+    if (staffLink) staffLink.hidden = !(name === "form" && station_ && station_.staff);
     var el = panels[name];
     // Messages take focus so screen readers read them out. The loading placeholder does not: it announces itself,
     // and focusing it would scroll the page away from the heading while the price loads.
@@ -211,6 +214,7 @@
       var consent = LANG === "ar" && station_.consentAr ? station_.consentAr : station_.consent;
       lastFill.consentText = consent ? consent.text : "";
       lastFill.cutoffLabel = cutoffText(station_.pricing.cutoffMs, station_.pricing.cutoffLabel);
+      if (station_.staff) lastFill.staffFree = cutoffText(station_.staffFreeMs, station_.staffFreeLabel);
     }
     if (lastView) applyView(lastView);
     fill({});
@@ -335,7 +339,6 @@
       if (!hasSavedLang() && station_.station.lang && station_.station.lang !== LANG) setLang(station_.station.lang, false);
       $("[data-station-line]").textContent = station_.station.name;
       if (station_.available === false) { show("unavailable"); return; }
-      $("[data-staff-link]").hidden = !station_.staff;
       refill();
       var unavailable = false;
       // The machine check decides whether the form may stay.

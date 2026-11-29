@@ -89,7 +89,7 @@ No code changes, nothing new in Stripe or Supabase. Each machine is one entry in
 
 ### Free power banks for the venue's staff (staff codes)
 
-A thank you for the staff who hand power banks to seated guests. Each staff member gets a personal code. On the rent page a small link, **"Work here? Use your staff code"**, opens a box; with a right code the machine releases a power bank for free. No card, no Stripe, nothing ever charged, however long it is out. It is off (and the link is hidden) until `STAFF_CODES` is set.
+A thank you for the staff who hand power banks to seated guests. Each staff member gets a personal code. At the very bottom of the rent page a small, faint **"Staff"** button opens a box; with a right code the machine releases a power bank for free, for up to `STAFF_FREE_HOURS` (default 3). No card, no Stripe, nothing ever charged, however long it is out. It is off (and the link is hidden) until `STAFF_CODES` is set.
 
 The rules, all on the server:
 - One power bank per code at a time (the database enforces it too: `supabase/migrations/0003_staff_rentals.sql`).
@@ -98,7 +98,8 @@ The rules, all on the server:
 - Personal codes, not one shared code: every staff rental carries a name, `/admin` shows "Free staff power banks" with a count per person for the last 30 days, and one person's code can be stopped without changing everyone's. Nothing can prove who ends up holding the power bank, so the limits and the names are the protection.
 - 10 code tries per 15 minutes from one address, and codes must be at least 8 letters and digits with both, so they cannot be guessed.
 - The machine is checked first, exactly as for a guest. If it does not release, the rental ends with nothing to refund.
-- A staff power bank not back by the usual cut-off (12 hours) is **not** charged and does not expire: it shows under "Needs attention" on `/admin` with the staff member's name. While it is out, that code cannot take another.
+- The free time: the page tells them to put it back within `STAFF_FREE_HOURS` (default 3) and shows the time. Without a card nothing can be charged, so a late one is not charged and does not expire. Once it is out longer than the free time it shows under "Needs attention" on `/admin` with the name, and a late return is marked `staff_late` and counted as "late" next to the name. While it is out, that code cannot take another.
+- The Staff button is only hidden to keep it out of guests' way. A guest who finds it still needs a code, which is what protects it.
 
 Fastest path to switch it on:
 1. Supabase, SQL editor (project `qxjpbuomytximctqfhmd`): run `supabase/migrations/0003_staff_rentals.sql` once. Safe on the live database. (Claude can do this with the Supabase connection.)

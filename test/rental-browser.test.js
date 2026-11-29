@@ -198,8 +198,9 @@ test("the rent page works end to end in a browser", { skip: !chromium && "Playwr
     await page.click("#staff-button");
     await page.waitForSelector('[data-state="active"]:not([hidden])', { timeout: 20000 });
     const active = await page.locator('[data-state="active"]').innerText();
+    assert.equal(await page.locator("[data-staff-link]").isHidden(), true, "the Staff button is not shown while a power bank is out");
     assert.match(active, /Take your power bank/);
-    assert.match(active, /It's free, so nothing is charged/);
+    assert.match(active, /It's free for 3 hours\. Please put it back in the machine by \d\d:\d\d/);
     assert.doesNotMatch(active, /saved card|non-return fee|receipt/i, "no money wording for staff");
     assert.doesNotMatch(active, /Seated at a table/, "staff are not told staff will bring it");
     assert.equal(await page.locator(".rent-meter").isHidden(), true, "no running total");
@@ -214,7 +215,9 @@ test("the rent page works end to end in a browser", { skip: !chromium && "Playwr
     const other = await newPage();
     await other.page.goto(`${BASE}/rent?station=AJ1`);
     await other.page.waitForSelector("#rent-form:not([hidden])");
+    assert.equal((await other.page.locator('[data-action="staff"]').innerText()).trim(), "Staff", "a small Staff button at the bottom");
     await other.page.click('[data-action="staff"]');
+    assert.match(await other.page.locator("#staff-form").innerText(), /free for up to 3 hours/);
     await other.page.fill("#staff-code", "SARA7QK492ZD");
     await other.page.click("#staff-button");
     await other.page.waitForSelector("#staff-form .form-status.is-error");
