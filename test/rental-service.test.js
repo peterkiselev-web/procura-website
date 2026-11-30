@@ -756,3 +756,273 @@ test("a rental with no email at all works end to end (no receipt address is ever
   const charge = h.fakeStripe.state.calls.find((c) => c.params.off_session === "true");
   assert.equal(charge.params.receipt_email, undefined);
 });
+
+// ---- Staff: free power banks for the venue's staff, with personal codes (STAFF_CODES) --------------------------
+
+const STAFF = { STAFF_CODES: "Sara:SARA-7QK4-92ZD, Omar:HX81P2TC9W" };
+const stripeCalls = (h) => h.fakeStripe.state.calls.length;
+
+test("staff: no codes set means the option is off and not offered", async () => {
+  const h = setup();
+  assert.equal((await h.service.getStation("AJ1")).json.staff, false);
+  const out = await h.service.startStaffRental({ station: "AJ1", code: "SARA7QK492ZD" });
+  assert.equal(out.status, 404);
+  assert.equal(out.json.error, "staff_off");
+  assert.equal(createOrders(h).length, 0);
+});
+
+test("staff: a right code releases a power bank for free, with no card and nothing sent to Stripe, and the return settles at nothing", async () => {
+  const h = setup(STAFF);
+  const st = await h.service.getStation("AJ1");
+  assert.equal(st.json.staff, true);
+  assert.ok(!JSON.stringify(st.json).includes("Sara") && !JSON.stringify(st.json).includes("SARA"), "no name or code goes to the page");
+
+  const out = await h.service.startStaffRental({ station: "aj1", code: " sara 7qk4-92zd " }); // typed loosely: still matches
+  assert.equal(out.status, 200);
+  assert.equal(createOrders(h).length, 1, "the machine was asked once");
+  let row = await h.store.get(out.json.rentalId);
+  assert.equal(row.staff_name, "Sara");
+  assert.equal(row.paid_pence, 0);
+  assert.equal(row.stripe_customer_id, undefined);
+  assert.equal(row.stripe_payment_intent_id, undefined);
+  row = await h.service.refreshRelease(row);
+  assert.equal(row.status, S.ACTIVE);
+  const view = (await h.service.getStatus({ id: out.json.rentalId, token: out.json.token })).json;
+  assert.equal(view.state, "active");
+  assert.equal(view.staff, true);
+  assert.ok(!JSON.stringify(view).includes("Sara"), "the name is not sent to the page");
+
+  // Out for 5 hours: a guest would owe 15.00. Staff owe nothing.
+  h.advance(5 * HOUR);
+  h.supplier.simulateReturn(row.trade_no);
+  row = await h.service.pollActive(row);
+  assert.equal(row.status, S.SETTLED);
+  assert.equal(row.charged_extra_pence, 0);
+  assert.equal(row.due_pence, 0);
+  assert.equal(stripeCalls(h), 0, "Stripe was never called");
+  assert.equal(closes(h).length, 1, "the supplier order is closed");
+});
+
+test("staff: a wrong, empty or short code releases nothing", async () => {
+  const h = setup(STAFF);
+  for (const code of ["", "SARA", "SARA-7QK4-92ZE", "HX81P2TC9", "x".repeat(200), null]) {
+    const out = await h.service.startStaffRental({ station: "AJ1", code });
+    assert.equal(out.status, 403, String(code));
+    assert.equal(out.json.error, "bad_code");
+  }
+  assert.equal(createOrders(h).length, 0);
+  assert.equal((await h.store.list()).length, 0, "nothing recorded");
+  assert.ok(h.logs.some(([k, m]) => k === "staff" && /wrong staff code/.test(m) && !/SARA/.test(m)), "logged without the code");
+});
+
+test("staff: one power bank per code at a time, and a cap per machine so guests can always rent", async () => {
+  const h = setup({ ...STAFF, STAFF_MAX_OUT: "1" });
+  const first = await h.service.startStaffRental({ station: "AJ1", code: "SARA7QK492ZD" });
+  assert.equal(first.status, 200);
+  const again = await h.service.startStaffRental({ station: "AJ1", code: "SARA7QK492ZD" });
+  assert.equal(again.status, 409);
+  assert.equal(again.json.error, "staff_has_one");
+  const omar = await h.service.startStaffRental({ station: "AJ1", code: "HX81P2TC9W" });
+  assert.equal(omar.status, 409);
+  assert.equal(omar.json.error, "staff_limit", "only one staff power bank out of this machine");
+  assert.equal(createOrders(h).length, 1);
+  // Guests are not affected by the staff cap.
+  const guest = await h.rentUntilActive();
+  assert.equal(guest.row.status, S.ACTIVE);
+  // Once Sara's is back, Omar can have one.
+  let row = await h.service.refreshRelease(await h.store.get(first.json.rentalId));
+  h.supplier.simulateReturn(row.trade_no);
+  await h.service.pollActive(row);
+  assert.equal((await h.service.startStaffRental({ station: "AJ1", code: "HX81P2TC9W" })).status, 200);
+});
+
+test("staff: the database also stops a second open staff rental for the same name (two taps at once)", async () => {
+  const h = setup(STAFF);
+  const base = { created_at: new Date().toISOString(), station: "AJ1", device_id: "DTA59552", access_hash: "x", staff_name: "Sara", history: [], flags: [] };
+  await h.store.insert({ ...base, id: "00000000-0000-0000-0000-000000000001", status: S.ACTIVE });
+  await assert.rejects(h.store.insert({ ...base, id: "00000000-0000-0000-0000-000000000002", status: S.PAID }), (e) => e.code === "conflict");
+  await h.store.insert({ ...base, id: "00000000-0000-0000-0000-000000000003", status: S.SETTLED }); // a finished one is fine
+});
+
+test("staff: free for 3 hours; late is never charged or expired, but it is flagged on the admin page with the name", async () => {
+  const h = setup(STAFF);
+  const out = await h.service.startStaffRental({ station: "AJ1", code: "SARA7QK492ZD" });
+  let row = await h.service.refreshRelease(await h.store.get(out.json.rentalId));
+  assert.equal(Date.parse(row.cutoff_at) - Date.parse(row.released_at), 3 * HOUR, "the deadline is the end of the 3 free hours");
+  const view = (await h.service.getStatus({ id: out.json.rentalId, token: out.json.token })).json;
+  assert.equal(view.cutoffLabel, "3 hours");
+  assert.equal(view.cutoffMs, 3 * HOUR);
+  h.advance(2 * HOUR);
+  assert.ok(!(await h.service.adminOverview()).attention.some((a) => a.rental.id === row.id), "not flagged inside the free time");
+  h.advance(28 * HOUR); // well past the free time and the usual 12 hour cut-off
+  row = await h.service.pollActive(row);
+  assert.equal(row.status, S.ACTIVE, "still open, not expired");
+  const admin = await h.service.adminOverview();
+  const flagged = admin.attention.find((a) => a.rental.id === row.id);
+  assert.ok(flagged && /longer than the 3 hours free time/.test(flagged.why.join(" ")) && /Sara/.test(flagged.why.join(" ")));
+  // Back at last, 31 hours later: still free.
+  h.advance(HOUR);
+  h.supplier.simulateReturn(row.trade_no);
+  row = await h.service.pollActive(row);
+  assert.equal(row.status, S.SETTLED);
+  assert.equal(row.fee_pence, 0);
+  assert.equal(row.charged_extra_pence, 0);
+  assert.ok(row.flags.includes("staff_late"), "marked as a late return");
+  assert.equal((await h.service.adminOverview()).staffCounts[0].late, 1, "counted as late next to the name");
+  assert.equal(stripeCalls(h), 0);
+});
+
+test("staff: back within the free time is not marked late; the free time is a setting", async () => {
+  const h = setup({ ...STAFF, STAFF_FREE_HOURS: "2" });
+  assert.equal((await h.service.getStation("AJ1")).json.staffFreeLabel, "2 hours");
+  const out = await h.service.startStaffRental({ station: "AJ1", code: "SARA7QK492ZD" });
+  let row = await h.service.refreshRelease(await h.store.get(out.json.rentalId));
+  h.advance(HOUR + 50 * MIN);
+  h.supplier.simulateReturn(row.trade_no);
+  row = await h.service.pollActive(row);
+  assert.equal(row.status, S.SETTLED);
+  assert.deepEqual(row.flags, []);
+  assert.equal((await h.service.adminOverview()).staffCounts[0].late, 0);
+});
+
+test("staff: if the machine does not release, it ends cleanly with no refund attempted (nothing was paid)", async () => {
+  const h = setup({ ...STAFF, RENTAL_RELEASE_TIMEOUT_SECONDS: "10" });
+  h.supplier.control.neverRelease = true;
+  const out = await h.service.startStaffRental({ station: "AJ1", code: "SARA7QK492ZD" });
+  h.advance(11000);
+  const row = await h.service.refreshRelease(await h.store.get(out.json.rentalId));
+  assert.equal(row.status, S.RELEASE_FAILED_REFUNDED);
+  assert.equal(row.refunded_pence, 0);
+  assert.equal(stripeCalls(h), 0, "no refund was sent to Stripe");
+  assert.equal(closes(h).length, 1, "the supplier order is closed");
+  assert.equal((await h.service.adminOverview()).refunds.length, 0, "not listed as a refund");
+  // And Sara can try again straight away.
+  h.supplier.control.neverRelease = false;
+  assert.equal((await h.service.startStaffRental({ station: "AJ1", code: "SARA7QK492ZD" })).status, 200);
+});
+
+test("staff: an offline machine or paused rentals release nothing", async () => {
+  const h = setup(STAFF);
+  h.supplier.setOnline("DTA59552", false);
+  assert.equal((await h.service.startStaffRental({ station: "AJ1", code: "SARA7QK492ZD" })).json.error, "unavailable");
+  h.supplier.setOnline("DTA59552", true);
+  const paused = setup({ ...STAFF, RENTALS_ENABLED: "no" });
+  assert.equal((await paused.service.startStaffRental({ station: "AJ1", code: "SARA7QK492ZD" })).json.error, "unavailable");
+  assert.equal((await h.service.startStaffRental({ station: "ZZ9", code: "SARA7QK492ZD" })).status, 404);
+  assert.equal(createOrders(h).length + createOrders(paused).length, 0);
+});
+
+// Takes a staff power bank and brings it back straight away.
+async function staffRoundTrip(h, code) {
+  const out = await h.service.startStaffRental({ station: "AJ1", code });
+  if (out.status !== 200) return out;
+  const row = await h.service.refreshRelease(await h.store.get(out.json.rentalId));
+  h.supplier.simulateReturn(row.trade_no);
+  await h.service.pollActive(row);
+  return out;
+}
+
+test("staff: one free power bank per person in any 24 hours, even when the first is back", async () => {
+  const h = setup(STAFF);
+  assert.equal((await staffRoundTrip(h, "SARA7QK492ZD")).status, 200);
+  h.advance(3 * HOUR);
+  const again = await h.service.startStaffRental({ station: "AJ1", code: "SARA7QK492ZD" });
+  assert.equal(again.status, 409);
+  assert.equal(again.json.error, "staff_daily_person");
+  h.advance(21 * HOUR + MIN); // just over 24 hours after the first
+  assert.equal((await staffRoundTrip(h, "SARA7QK492ZD")).status, 200);
+  assert.equal(createOrders(h).length, 2);
+});
+
+test("staff: all staff together get at most STAFF_DAILY_PER_MACHINE a day at one machine; guests are never blocked", async () => {
+  const h = setup({ STAFF_CODES: "Sara:SARA7QK492ZD,Omar:HX81P2TC9W,Leila:LEILA2468Q" });
+  assert.equal((await staffRoundTrip(h, "SARA7QK492ZD")).status, 200);
+  assert.equal((await staffRoundTrip(h, "HX81P2TC9W")).status, 200);
+  const third = await h.service.startStaffRental({ station: "AJ1", code: "LEILA2468Q" });
+  assert.equal(third.status, 409);
+  assert.equal(third.json.error, "staff_daily_machine");
+  assert.equal((await h.rentUntilActive()).row.status, S.ACTIVE, "a paying guest still rents");
+  // The admin page counts per person.
+  const counts = (await h.service.adminOverview()).staffCounts;
+  assert.deepEqual(counts.map((c) => [c.name, c.count]).sort(), [["Omar", 1], ["Sara", 1]]);
+});
+
+test("staff: a power bank that did not come out does not use up the day", async () => {
+  const h = setup({ ...STAFF, RENTAL_RELEASE_TIMEOUT_SECONDS: "10" });
+  h.supplier.control.neverRelease = true;
+  const out = await h.service.startStaffRental({ station: "AJ1", code: "SARA7QK492ZD" });
+  h.advance(11000);
+  await h.service.refreshRelease(await h.store.get(out.json.rentalId));
+  h.supplier.control.neverRelease = false;
+  assert.equal((await staffRoundTrip(h, "SARA7QK492ZD")).status, 200);
+  assert.deepEqual((await h.service.adminOverview()).staffCounts.map((c) => c.count), [1], "the failed one is not counted");
+});
+
+test("admin totals: paid rentals and money after refunds, and free staff rentals with late ones, for 7 and 30 days", async () => {
+  const h = setup(STAFF);
+  // A paid rental out for 2 hours 10 minutes: 3.00 up front plus 6.00 on return.
+  const g = await h.rentUntilActive();
+  h.advance(130 * MIN);
+  h.supplier.simulateReturn(g.row.trade_no);
+  await h.service.pollActive(await h.store.get(g.rentalId));
+  // A paid rental the machine never released: refunded, so not counted.
+  h.supplier.control.neverRelease = true;
+  const s = await h.start();
+  await h.pay((await h.store.get(s.json.rentalId)).stripe_payment_intent_id);
+  h.advance(61000);
+  await h.service.refreshRelease(await h.store.get(s.json.rentalId));
+  h.supplier.control.neverRelease = false;
+  // A staff rental back late, 10 days ago.
+  h.advance(-10 * 24 * HOUR);
+  const st = await h.service.startStaffRental({ station: "AJ1", code: "SARA7QK492ZD" });
+  const row = await h.service.refreshRelease(await h.store.get(st.json.rentalId));
+  h.advance(4 * HOUR);
+  h.supplier.simulateReturn(row.trade_no);
+  await h.service.pollActive(row);
+  h.advance(10 * 24 * HOUR - 4 * HOUR);
+  const { totals } = await h.service.adminOverview();
+  assert.deepEqual(totals[0], { days: 7, paidRentals: 1, takenPence: 900, staffRentals: 0, staffLate: 0 });
+  assert.deepEqual(totals[1], { days: 30, paidRentals: 1, takenPence: 900, staffRentals: 1, staffLate: 1 });
+  const { renderAdmin } = require("../lib/rental/admin-html");
+  const html = renderAdmin(await h.service.adminOverview(), h.config);
+  assert.match(html, /Last 7 days:<\/b> 1 paid rental, £9\.00 · 0 free staff rentals/);
+  assert.match(html, /Last 30 days:<\/b> 1 paid rental, £9\.00 · 1 free staff rental \(1 late\)/);
+});
+
+// ---- Staff codes kept in the database (table staff_codes): fingerprints only, no deploy needed -----------------
+
+const crypto = require("crypto");
+const fingerprint = (code) => crypto.createHash("sha256").update(code.toUpperCase().replace(/[\s-]+/g, "")).digest("hex");
+
+test("staff: a code kept in the database works with nothing in STAFF_CODES, and a switched-off one does not", async () => {
+  const h = setup();
+  h.store._staffCodes.push({ name: "Staff 1", code_hash: fingerprint("K7QM-48TZ-PX2R"), active: true });
+  h.store._staffCodes.push({ name: "Staff 2", code_hash: fingerprint("W9RD-33HN-QA7C"), active: false });
+  assert.equal((await h.service.getStation("AJ1")).json.staff, true, "the Staff button shows");
+  const ok = await h.service.startStaffRental({ station: "AJ1", code: "k7qm 48tz px2r" });
+  assert.equal(ok.status, 200);
+  assert.equal((await h.store.get(ok.json.rentalId)).staff_name, "Staff 1");
+  const off = await h.service.startStaffRental({ station: "AJ1", code: "W9RD-33HN-QA7C" });
+  assert.equal(off.json.error, "bad_code", "a code switched off in the table is refused");
+  assert.deepEqual(await h.service.staffStatus(), { on: true, codes: 0, maxOutPerMachine: 2, dailyPerPerson: 1, dailyPerMachine: 2, freeHours: 3, problems: [], storedCodes: 1 });
+});
+
+test("staff: the table is read at most once a minute, a new code works after that, and a broken table never breaks paying guests", async () => {
+  const h = setup();
+  assert.equal((await h.service.getStation("AJ1")).json.staff, false);
+  h.store._staffCodes.push({ name: "Omar", code_hash: fingerprint("P2XD-91RB-7MKQ"), active: true });
+  assert.equal((await h.service.startStaffRental({ station: "AJ1", code: "P2XD91RB7MKQ" })).json.error, "staff_off", "not seen yet (read under a minute ago)");
+  h.advance(61000);
+  assert.equal((await h.service.startStaffRental({ station: "AJ1", code: "P2XD91RB7MKQ" })).status, 200, "seen after a minute");
+  // The table cannot be read: guests are not affected, and the last list read is kept.
+  h.store.listStaffCodes = async () => { throw new Error("table missing"); };
+  h.advance(61000);
+  const st = await h.service.getStation("AJ1");
+  assert.equal(st.status, 200);
+  assert.equal(st.json.staff, true);
+  assert.equal((await h.rentUntilActive()).row.status, S.ACTIVE);
+  // Rows that are not well formed are ignored.
+  const h2 = setup();
+  h2.store._staffCodes.push({ name: "<script>", code_hash: fingerprint("AAAA1111BBBB"), active: true }, { name: "Bad", code_hash: "nothex", active: true });
+  assert.equal((await h2.service.getStation("AJ1")).json.staff, false);
+});
