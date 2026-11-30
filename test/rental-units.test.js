@@ -236,7 +236,7 @@ test("supplier times: epoch, ISO and wall-clock formats", () => {
 // ---- stores -------------------------------------------------------------------------------------------------------
 // A tiny stand-in for Supabase's REST interface: enough of PostgREST's filters to run the store against.
 function fakePostgrest() {
-  const tables = { rentals: new Map(), stripe_events: new Map() };
+  const tables = { rentals: new Map(), stripe_events: new Map(), staff_codes: new Map() };
   const unique = { rentals: ["id", "stripe_payment_intent_id", "trade_no"], stripe_events: ["id"] };
   const calls = [];
   const fetchImpl = async (url, init = {}) => {
@@ -278,7 +278,7 @@ function fakePostgrest() {
 
 for (const [name, make] of [
   ["memory", () => createMemoryStore()],
-  ["supabase (against a stand-in for its REST interface)", () => createSupabaseStore({ url: "https://x.supabase.co", key: "service-key", fetchImpl: fakePostgrest().fetchImpl })],
+  ["supabase (against a stand-in for its REST interface)", () => { const pg = fakePostgrest(); return Object.assign(createSupabaseStore({ url: "https://x.supabase.co", key: "service-key", fetchImpl: pg.fetchImpl }), { _pg: pg }); }],
 ]) {
   test(`store contract: ${name}`, async () => {
     const store = make();
@@ -298,6 +298,12 @@ for (const [name, make] of [
     await store.insert(row("c", { status: "active", created_at: new Date(Date.now() - 5000).toISOString() }));
     assert.deepEqual((await store.list({ statuses: ["paid", "active"] })).map((r) => r.id), ["a", "c"]);
     assert.deepEqual((await store.list({ statuses: ["active"] })).map((r) => r.id), ["c"]);
+    // Staff codes: only active ones, only the name and fingerprint.
+    const hash = "a".repeat(64);
+    if (store._staffCodes) store._staffCodes.push({ name: "Sara", code_hash: hash, active: true }, { name: "Old", code_hash: "b".repeat(64), active: false });
+    else { const t = store._pg.tables.staff_codes; t.set(hash, { name: "Sara", code_hash: hash, active: true }); t.set("b", { name: "Old", code_hash: "b".repeat(64), active: false }); }
+    assert.deepEqual((await store.listStaffCodes()).map(({ name, code_hash }) => ({ name, code_hash })), [{ name: "Sara", code_hash: hash }]);
+    if (store._pg) assert.ok(store._pg.calls.some((c) => c.table === "staff_codes" && /select=name,code_hash/.test(c.query) && /active=eq.true/.test(c.query)), "asks only for active codes, name and fingerprint");
     assert.equal((await store.list({ since: new Date(Date.now() - 2000).toISOString() })).length, 1);
     assert.equal((await store.list({ limit: 1 })).length, 1);
     // Webhook idempotency.
@@ -453,7 +459,7 @@ test("setup check: names what is missing without ever showing a value", async ()
   for (const secret of Object.values(env)) if (secret.length > 3) assert.ok(!out.body.includes(secret), "no value leaks");
   const h = setup();
   const ready = await rentApi(runtimeFor(h), { method: "GET", action: "health", ip: "h2" });
-  assert.deepEqual(JSON.parse(ready.body), { ok: true, ready: true, problems: [], staff: { on: false, codes: 0, maxOutPerMachine: 2, dailyPerPerson: 1, dailyPerMachine: 2, freeHours: 3, problems: [] } });
+  assert.deepEqual(JSON.parse(ready.body), { ok: true, ready: true, problems: [], staff: { on: false, codes: 0, maxOutPerMachine: 2, dailyPerPerson: 1, dailyPerMachine: 2, freeHours: 3, problems: [], storedCodes: 0 } });
 });
 
 test("setup check with a station: shows what the supplier said about the machine, without its device id", async () => {
@@ -575,6 +581,6 @@ test("staff route: POST only, few tries per address, and the setup check shows o
   assert.equal(good.status, 200);
   const health = await rentApi(rt, { method: "GET", action: "health", ip: "7.7.7.9" });
   const j = JSON.parse(health.body);
-  assert.deepEqual(j.staff, { on: true, codes: 1, maxOutPerMachine: 2, dailyPerPerson: 1, dailyPerMachine: 2, freeHours: 3, problems: [] });
+  assert.deepEqual(j.staff, { on: true, codes: 1, maxOutPerMachine: 2, dailyPerPerson: 1, dailyPerMachine: 2, freeHours: 3, problems: [], storedCodes: 0 });
   assert.ok(!/Sara|SARA7QK492ZD/.test(health.body));
 });

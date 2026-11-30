@@ -101,7 +101,11 @@ The rules, all on the server:
 - The free time: the page tells them to put it back within `STAFF_FREE_HOURS` (default 3) and shows the time. Without a card nothing can be charged, so a late one is not charged and does not expire. Once it is out longer than the free time it shows under "Needs attention" on `/admin` with the name, and a late return is marked `staff_late` and counted as "late" next to the name. While it is out, that code cannot take another.
 - The Staff button is only hidden to keep it out of guests' way. A guest who finds it still needs a code, which is what protects it.
 
-Fastest path to switch it on:
+**Where the codes live.** Either place works, and both can be used together:
+- **The database table `staff_codes` (the usual way, set up on 30 Nov 2026 with 4 codes, "Staff 1" to "Staff 4").** It holds only a name and a fingerprint (sha256 of the code in capitals without spaces or dashes), never the code. Adding, renaming or stopping a code needs no deploy and takes effect within a minute. To stop one: Supabase, Table editor, `staff_codes`, untick `active`. To add one, ask Claude: it makes the code into a private file for the owner (never in chat or the repo) and inserts only the fingerprint (`supabase/migrations/0004_staff_codes.sql` made the table).
+- **`STAFF_CODES` in Netlify**, as below. Each change needs a deploy.
+
+Fastest path to switch it on with Netlify instead:
 1. Supabase, SQL editor (project `qxjpbuomytximctqfhmd`): run `supabase/migrations/0003_staff_rentals.sql` once. Safe on the live database. (Claude can do this with the Supabase connection.)
 2. Make one code per person, for example `Sara:EXAMPLE-7QK4-92ZD,Omar:EXAMPLE-HX81-P2TC` (the server refuses any code with the word EXAMPLE in it, so make up your own). Name, colon, code; commas between people. Spaces, dashes and small letters are ignored when typed. Make codes up at random; never use birthdays or phone numbers.
 3. Netlify: https://app.netlify.com/projects/illustrious-praline-766938/configuration/env, add `STAFF_CODES` with that value (and `STAFF_MAX_OUT` only if 2 is wrong). Then **Trigger deploy, Deploy site**.

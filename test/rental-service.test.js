@@ -988,3 +988,41 @@ test("admin totals: paid rentals and money after refunds, and free staff rentals
   assert.match(html, /Last 7 days:<\/b> 1 paid rental, £9\.00 · 0 free staff rentals/);
   assert.match(html, /Last 30 days:<\/b> 1 paid rental, £9\.00 · 1 free staff rental \(1 late\)/);
 });
+
+// ---- Staff codes kept in the database (table staff_codes): fingerprints only, no deploy needed -----------------
+
+const crypto = require("crypto");
+const fingerprint = (code) => crypto.createHash("sha256").update(code.toUpperCase().replace(/[\s-]+/g, "")).digest("hex");
+
+test("staff: a code kept in the database works with nothing in STAFF_CODES, and a switched-off one does not", async () => {
+  const h = setup();
+  h.store._staffCodes.push({ name: "Staff 1", code_hash: fingerprint("K7QM-48TZ-PX2R"), active: true });
+  h.store._staffCodes.push({ name: "Staff 2", code_hash: fingerprint("W9RD-33HN-QA7C"), active: false });
+  assert.equal((await h.service.getStation("AJ1")).json.staff, true, "the Staff button shows");
+  const ok = await h.service.startStaffRental({ station: "AJ1", code: "k7qm 48tz px2r" });
+  assert.equal(ok.status, 200);
+  assert.equal((await h.store.get(ok.json.rentalId)).staff_name, "Staff 1");
+  const off = await h.service.startStaffRental({ station: "AJ1", code: "W9RD-33HN-QA7C" });
+  assert.equal(off.json.error, "bad_code", "a code switched off in the table is refused");
+  assert.deepEqual(await h.service.staffStatus(), { on: true, codes: 0, maxOutPerMachine: 2, dailyPerPerson: 1, dailyPerMachine: 2, freeHours: 3, problems: [], storedCodes: 1 });
+});
+
+test("staff: the table is read at most once a minute, a new code works after that, and a broken table never breaks paying guests", async () => {
+  const h = setup();
+  assert.equal((await h.service.getStation("AJ1")).json.staff, false);
+  h.store._staffCodes.push({ name: "Omar", code_hash: fingerprint("P2XD-91RB-7MKQ"), active: true });
+  assert.equal((await h.service.startStaffRental({ station: "AJ1", code: "P2XD91RB7MKQ" })).json.error, "staff_off", "not seen yet (read under a minute ago)");
+  h.advance(61000);
+  assert.equal((await h.service.startStaffRental({ station: "AJ1", code: "P2XD91RB7MKQ" })).status, 200, "seen after a minute");
+  // The table cannot be read: guests are not affected, and the last list read is kept.
+  h.store.listStaffCodes = async () => { throw new Error("table missing"); };
+  h.advance(61000);
+  const st = await h.service.getStation("AJ1");
+  assert.equal(st.status, 200);
+  assert.equal(st.json.staff, true);
+  assert.equal((await h.rentUntilActive()).row.status, S.ACTIVE);
+  // Rows that are not well formed are ignored.
+  const h2 = setup();
+  h2.store._staffCodes.push({ name: "<script>", code_hash: fingerprint("AAAA1111BBBB"), active: true }, { name: "Bad", code_hash: "nothex", active: true });
+  assert.equal((await h2.service.getStation("AJ1")).json.staff, false);
+});
