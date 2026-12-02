@@ -22,6 +22,7 @@ Follow README "Add a new machine (new location)" exactly. In short: no code chan
 
 - `https://procuracharge.com/api/rent/health?station=AJ1&orders=1` : setup complete, machine online, supplier permissions.
 - `...&stripe=1` : with test keys, creates and cancels the first-hour payment to prove Stripe accepts it. With live keys it does not run.
+- `...&alerts=1` : the offline phone call (README "Phone call when the machine is offline"): on or off, the latest check of each machine, and whether Bland accepts the key. Never places a call.
 - Records: Supabase table `rentals` (each row has a `history` of every step) and `stripe_events`.
 
 ## Rules that matter

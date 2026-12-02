@@ -115,6 +115,18 @@ Fastest path to switch it on with Netlify instead:
 
 Staff rentals show in `/admin` as "staff: Name" and "free (staff)", and in the Supabase table `rentals` with `staff_name` set and `paid_pence` 0.
 
+### Phone call when the machine is offline (Bland)
+
+The site phones the owner when a machine goes offline, through Bland (bland.ai), in Bland's "Jarvis" voice. It runs inside the every-minute job (`netlify/functions/rent-cron.js`, logic in `lib/rental/alerts.js`), so it needs no Claude session and no computer left on.
+
+- Only between `ALERT_HOURS` (default `16-4`: 4 pm to 4 am, UK time, summer time included), when the machine can be used.
+- Each machine is checked every `ALERT_CHECK_MINUTES` (default 5). Offline means the supplier says so (offline, or "Device not online"). If the supplier itself cannot be reached, that check counts for nothing, so a supplier blip rings nobody.
+- After `ALERT_CONFIRM_CHECKS` offline checks in a row (default 2, so about 10 minutes), one call: "Hello Sam, this is Claude calling you, just to let you know that the machine at Al Jawhara Garden has been offline since 6:05 pm." (`ALERT_NAME` gives the name.)
+- At most one call per machine every `ALERT_REPEAT_HOURS` (default 6), however long it stays offline. If Bland refuses a call (no credit, for example), the next check tries again.
+- State per machine is in the Supabase table `machine_alerts` (migration `0005`). No phone number is stored there.
+
+Switch it on: in Netlify, add `BLAND_API_KEY` (Bland, Settings, API key; tick "Contains secret values") and `ALERT_PHONE` (international form, `+447...`), optionally `ALERT_NAME`, then deploy. Check: `https://procuracharge.com/api/rent/health?station=AJ1&alerts=1` shows `alerts.on: true`, `keyWorks: true` (asks Bland about the account, never places a call), and under `alerts.machines` the latest check. Each call costs a few cents of Bland credit.
+
 ### Start here in a new session
 
 For a new person or a new Claude session picking this up: read this section of the README first.
