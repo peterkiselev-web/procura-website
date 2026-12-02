@@ -287,6 +287,7 @@ Also check on a real phone, in test mode: Apple Pay and Google Pay appear and co
 | "We couldn't start the payment" every time | Stripe API 2026-09-30.endive removed `payment_method_types` | Fixed in code (`allowed_payment_method_types`, version pinned). Run `?stripe=1` |
 | Paid, page stuck on "Confirming your payment" | Webhook not delivered (it was in another Stripe environment) | Fixed in code: the server now asks Stripe directly. Still put the webhook in the same environment as the keys |
 | Merged code never appears on the live site | Netlify credits used up | Upgrade the Netlify plan, then trigger a deploy |
+| Merged code never appears, no "Deploy Preview" on pull requests, and the Netlify deploy list shows nothing new (seen 1 to 2 Dec 2026) | The GitHub to Netlify link stopped passing on changes, though both sides looked fine | Netlify, Project configuration, Repository, Manage repository, link the same repository again. Until then, Trigger deploy publishes `main` |
 | Times in the admin list 8 hours out | Supplier times are China time | `BAJIE_TIME_ZONE=Asia/Shanghai` |
 | Machine shown offline although it is on | Supplier field `online`, not `isOnline` | Fixed in code |
 
