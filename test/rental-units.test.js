@@ -236,8 +236,9 @@ test("supplier times: epoch, ISO and wall-clock formats", () => {
 // ---- stores -------------------------------------------------------------------------------------------------------
 // A tiny stand-in for Supabase's REST interface: enough of PostgREST's filters to run the store against.
 function fakePostgrest() {
-  const tables = { rentals: new Map(), stripe_events: new Map(), staff_codes: new Map() };
-  const unique = { rentals: ["id", "stripe_payment_intent_id", "trade_no"], stripe_events: ["id"] };
+  const tables = { rentals: new Map(), stripe_events: new Map(), staff_codes: new Map(), machine_alerts: new Map() };
+  const unique = { rentals: ["id", "stripe_payment_intent_id", "trade_no"], stripe_events: ["id"], machine_alerts: ["station"] };
+  const defaults = { machine_alerts: { offline_checks: 0, last_call_at: new Date(0).toISOString() } };
   const calls = [];
   const fetchImpl = async (url, init = {}) => {
     const u = new URL(url);
@@ -254,13 +255,14 @@ function fakePostgrest() {
       if (op === "is") return have === null;
       if (op === "in") return val.slice(1, -1).split(",").map(decodeURIComponent).includes(String(have));
       if (op === "gte") return Date.parse(have) >= Date.parse(val);
+      if (op === "lt") return Date.parse(have) < Date.parse(decodeURIComponent(val));
       throw new Error("unsupported filter " + k + "=" + v);
     });
     const reply = (status, json) => ({ ok: status < 300, status, text: async () => (json === undefined ? "" : JSON.stringify(json)) });
     if (method === "POST") {
-      const row = JSON.parse(init.body);
+      const row = { ...(defaults[table] || {}), ...JSON.parse(init.body) };
       for (const col of unique[table]) if (row[col] != null && [...rows.values()].some((r) => r[col] === row[col])) return reply(409, { code: "23505" });
-      rows.set(row.id, row); return reply(201, init.headers.Prefer.includes("representation") ? [row] : undefined);
+      rows.set(row.id ?? row.station, row); return reply(201, init.headers.Prefer.includes("representation") ? [row] : undefined);
     }
     if (method === "PATCH") {
       const hit = [...rows.values()].filter(match);
@@ -314,6 +316,15 @@ for (const [name, make] of [
     assert.equal(await store.claimEvent("evt_2", "t"), "new");
     await store.abandonEvent("evt_2");
     assert.equal(await store.claimEvent("evt_2", "t"), "new", "an abandoned event can be taken again");
+    // Offline alerts: one row per station, added the first time, then updated; a call is claimed once per window.
+    assert.equal(await store.getAlertState("AJ1"), null);
+    assert.equal((await store.saveAlertState("AJ1", { offline_checks: 1, last_checked_at: "2026-12-02T18:00:00.000Z" })).offline_checks, 1);
+    assert.equal((await store.saveAlertState("AJ1", { offline_checks: 2 })).offline_checks, 2);
+    assert.equal((await store.getAlertState("AJ1")).last_checked_at, "2026-12-02T18:00:00.000Z", "a save keeps the other columns");
+    assert.ok((await store.claimAlertCall("AJ1", "2026-12-02T18:05:00.000Z", "2026-12-02T12:05:00.000Z")), "first call in the window is taken");
+    assert.equal(await store.claimAlertCall("AJ1", "2026-12-02T18:06:00.000Z", "2026-12-02T12:06:00.000Z"), null, "a second one is refused");
+    assert.equal((await store.getAlertState("AJ1")).last_call_at, "2026-12-02T18:05:00.000Z");
+    assert.equal(await store.claimAlertCall("XX9", "2026-12-02T18:05:00.000Z", "2026-12-02T12:05:00.000Z"), null, "no row, no call");
   });
 }
 
@@ -459,7 +470,26 @@ test("setup check: names what is missing without ever showing a value", async ()
   for (const secret of Object.values(env)) if (secret.length > 3) assert.ok(!out.body.includes(secret), "no value leaks");
   const h = setup();
   const ready = await rentApi(runtimeFor(h), { method: "GET", action: "health", ip: "h2" });
-  assert.deepEqual(JSON.parse(ready.body), { ok: true, ready: true, problems: [], staff: { on: false, codes: 0, maxOutPerMachine: 2, dailyPerPerson: 1, dailyPerMachine: 2, freeHours: 3, problems: [], storedCodes: 0 } });
+  assert.deepEqual(JSON.parse(ready.body), {
+    ok: true, ready: true, problems: [], staff: { on: false, codes: 0, maxOutPerMachine: 2, dailyPerPerson: 1, dailyPerMachine: 2, freeHours: 3, problems: [], storedCodes: 0 },
+    alerts: { on: false, hours: "16-4", timeZone: "Europe/London", everyMinutes: 5, confirmChecks: 2, repeatHours: 6, voice: "Jarvis", greetsByName: false, problems: [] },
+  });
+});
+
+test("setup check with offline calls on: the latest machine check, and &alerts=1 tests the key, never the phone number", async () => {
+  const { createMachineAlerts } = require("../lib/rental/alerts");
+  const h = setup({ BLAND_API_KEY: "bland-secret-key", ALERT_PHONE: "+447700900123" });
+  const seen = [];
+  const fetchImpl = async (url, init) => { seen.push({ url, method: init.method }); return { ok: true, status: 200, text: async () => "{}" }; };
+  const rt = { ...runtimeFor(h), alerts: createMachineAlerts({ store: h.store, supplier: h.supplier, config: h.config, fetchImpl, now: () => h.clock.t }) };
+  const plain = JSON.parse((await rentApi(rt, { method: "GET", action: "health", ip: "ha1" })).body);
+  assert.equal(plain.alerts.on, true);
+  assert.deepEqual(plain.alerts.machines.AJ1, { lastCheckedAt: null, offlineChecks: 0, offlineSince: null, lastCallAt: null, lastError: null });
+  assert.equal(plain.alerts.keyWorks, undefined, "Bland is only asked with &alerts=1");
+  const out = await rentApi(rt, { method: "GET", action: "health", query: { alerts: "1" }, ip: "ha2" });
+  assert.equal(JSON.parse(out.body).alerts.keyWorks, true);
+  assert.deepEqual(seen, [{ url: "https://api.bland.ai/v1/me", method: "GET" }], "reads the account, places no call");
+  assert.ok(!out.body.includes("900123") && !out.body.includes("bland-secret-key"));
 });
 
 test("setup check with a station: shows what the supplier said about the machine, without its device id", async () => {
