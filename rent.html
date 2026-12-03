@@ -96,7 +96,7 @@
     <form id="rent-form" class="form rent-form" data-state="form" novalidate hidden>
       <div class="rent-price" aria-live="polite">
         <span class="label rent-price__tag"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg> <span data-i18n="fastTag">Ultra fast charging · cables built in</span></span>
-        <p class="rent-price__now"><span data-money-short="pricePerHourPence">&nbsp;</span> <small data-i18n="perHour">per hour</small></p>
+        <p class="rent-price__now"><span data-money-short="pricePerPeriodPence">&nbsp;</span> <small data-text="perPeriod">per hour</small></p>
       </div>
 
       <div class="rent-seated" role="note">
@@ -147,7 +147,7 @@
         <p class="rent-meter__next" data-text="meterNext"></p>
       </div>
       <p class="muted staff-only" data-i18n="staffActiveRules">It's free for <strong data-text="cutoffLabel"></strong>. Please put it back in the machine by <strong data-text="deadline"></strong>, so the next person can use it.</p>
-      <p class="muted guest-only" data-i18n="activeRules">Return it to the machine within <strong data-text="cutoffLabel"></strong>, by <strong data-text="deadline"></strong>. Each further started hour is <strong data-money="pricePerHourPence"></strong> up to <strong data-money="maxRentPence"></strong> in total, and we take any extra from your saved card when you return it. After the cut-off a <strong data-money="nonReturnFeePence"></strong> fee applies.</p>
+      <p class="muted guest-only" data-i18n="activeRules">Return it to the machine within <strong data-text="cutoffLabel"></strong>, by <strong data-text="deadline"></strong>. Each further <span data-text="periodLong">started hour</span> is <strong data-money="pricePerPeriodPence"></strong> up to <strong data-money="maxRentPence"></strong> in total, and we take any extra from your saved card when you return it. After the cut-off a <strong data-money="nonReturnFeePence"></strong> fee applies.</p>
       <p class="muted" data-i18n="activeClose">You can close this page. Scan the machine's code again at any time to see this page.</p>
       <form class="rent-receipt guest-only" novalidate>
         <label class="rent-receipt__label" data-i18n="receiptLabel">Want a receipt? Add your email and we'll send it. Optional.</label>

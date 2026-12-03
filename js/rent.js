@@ -57,7 +57,6 @@
     errorTitle: "تعذّر علينا التحقق من الجهاز الآن.",
     errorText: "يرجى تحديث الصفحة بعد دقيقة. لم يتم خصم أي مبلغ منك. إذا استمرت المشكلة، راسلنا على <a href=\"mailto:peter@procuracharge.com\">peter@procuracharge.com</a>.",
     fastTag: "شحن فائق السرعة · الكابلات مدمجة",
-    perHour: "لكل ساعة",
     consentLead: "بالدفع، فإنك تؤكد:",
     termsLink: "شروط الإيجار الكاملة (بالإنجليزية)",
     securePay: "دفع آمن",
@@ -69,7 +68,7 @@
     activeSeated: "<strong>هل تجلس على طاولة؟</strong> سيُحضره لك أحد الموظفين.",
     soFarLabel: "حتى الآن",
     seated: "<strong>هل تجلس على طاولة؟</strong> نادِ أحد الموظفين وسيُحضر لك الباور بانك.",
-    activeRules: "أعِده إلى الجهاز خلال <strong data-text=\"cutoffLabel\"></strong>، أي قبل الساعة <strong data-text=\"deadline\"></strong>. كل ساعة إضافية تبدأ تكلّف <strong data-money=\"pricePerHourPence\"></strong> بحدّ أقصى <strong data-money=\"maxRentPence\"></strong> إجمالاً، ونخصم أي مبلغ إضافي من بطاقتك المحفوظة عند إعادته. بعد انتهاء المهلة تُطبَّق رسوم قدرها <strong data-money=\"nonReturnFeePence\"></strong>.",
+    activeRules: "أعِده إلى الجهاز خلال <strong data-text=\"cutoffLabel\"></strong>، أي قبل الساعة <strong data-text=\"deadline\"></strong>. كل <span data-text=\"periodLong\"></span> تكلّف <strong data-money=\"pricePerPeriodPence\"></strong> بحدّ أقصى <strong data-money=\"maxRentPence\"></strong> إجمالاً، ونخصم أي مبلغ إضافي من بطاقتك المحفوظة عند إعادته. بعد انتهاء المهلة تُطبَّق رسوم قدرها <strong data-money=\"nonReturnFeePence\"></strong>.",
     activeClose: "يمكنك إغلاق هذه الصفحة. امسح رمز الجهاز مرة أخرى في أي وقت لرؤيتها.",
     receiptLabel: "هل تريد إيصالاً؟ أضف بريدك الإلكتروني وسنرسله إليك. اختياري.",
     receiptSend: "إرسال",
@@ -149,6 +148,16 @@
     return arCount(Math.round(ms / 60000), "دقيقة واحدة", "دقيقتين", "دقائق", "دقيقة");
   }
 
+  // The billing period in words: "per hour" or "per 30 min", and "started hour" or "30 minutes or part of it".
+  function periodShort(n) {
+    if (LANG === "ar") return n === 60 ? "لكل ساعة" : "لكل " + n + " دقيقة";
+    return n === 60 ? "per hour" : "per " + n + " min";
+  }
+  function periodLong(n) {
+    if (LANG === "ar") return n === 60 ? "ساعة إضافية تبدأ" : n + " دقيقة إضافية أو جزء منها";
+    return n === 60 ? "started hour" : n + " minutes or part of it";
+  }
+
   function setLang(lang, remember) {
     LANG = lang === "ar" ? "ar" : "en";
     if (remember) { try { localStorage.setItem(LANG_KEY, LANG); } catch (e) { /* private mode */ } }
@@ -214,6 +223,9 @@
       var consent = LANG === "ar" && station_.consentAr ? station_.consentAr : station_.consent;
       lastFill.consentText = consent ? consent.text : "";
       lastFill.cutoffLabel = cutoffText(station_.pricing.cutoffMs, station_.pricing.cutoffLabel);
+      var period = Number(station_.pricing.periodMinutes) || 60;
+      lastFill.perPeriod = periodShort(period);
+      lastFill.periodLong = periodLong(period);
       if (station_.staff) lastFill.staffFree = cutoffText(station_.staffFreeMs, station_.staffFreeLabel);
     }
     if (lastView) applyView(lastView);
@@ -260,7 +272,7 @@
   }
 
   // ---- running total, while the power bank is out ----------------------------------------------------------------
-  // What returning it now would cost, worked out on the phone with the server's own rule: any started hour counts,
+  // What returning it now would cost, worked out on the phone with the server's own rule: any started period counts,
   // at least one, capped. Nothing extra to run and no extra charges. The machine starts its clock a few seconds
   // before the page hears the power bank is out, so the next charge time is shown 2 minutes early, rounded down:
   // a customer who goes by it can never be caught out.
@@ -273,21 +285,28 @@
   function updateMeter(v) {
     var box = $(".rent-meter", panels.active);
     if (!box) return;
-    var start = Date.parse((v && v.releasedAt) || ""), per = Number(v && v.pricePerHourPence), max = Number(v && v.maxRentPence);
+    var start = Date.parse((v && v.releasedAt) || ""), per = Number(v && v.pricePerPeriodPence), max = Number(v && v.maxRentPence);
+    var periodMs = (Number(v && v.periodMinutes) || 60) * 60000;
     if (!v || v.state !== "active" || v.staff || !start || !per || !max) { box.hidden = true; return; } // staff pay nothing
     var elapsed = Math.max(0, Date.now() - start);
-    var hours = Math.max(1, Math.ceil(elapsed / 3600000));
-    var rent = Math.max(Math.min(max, hours * per), Number(v.paidPence) || 0);
-    var line = hours * per >= max
+    var periods = Math.max(1, Math.ceil(elapsed / periodMs));
+    var rent = Math.max(Math.min(max, periods * per), Number(v.paidPence) || 0);
+    var line = periods * per >= max
       ? msg("meterCapped").replace("{max}", money(max))
-      : msg("meterNext").replace("{p}", money(Math.min(per, max - hours * per)))
-        .replace("{time}", hhmm(Math.floor((start + hours * 3600000 - 120000) / 60000) * 60000));
+      : msg("meterNext").replace("{p}", money(Math.min(per, max - periods * per)))
+        .replace("{time}", hhmm(Math.floor((start + periods * periodMs - 120000) / 60000) * 60000));
     fill({ soFar: money(rent), meterNext: line.replace("{t}", durText(elapsed)) });
     box.hidden = false;
   }
 
   function applyView(v) {
     updateMeter(v);
+    // A rental keeps the price it was paid at: show its own price and period in the rules, not today's.
+    if (v && v.pricePerPeriodPence) {
+      $$('[data-money="pricePerPeriodPence"]', panels.active).forEach(function (el) { el.textContent = money(v.pricePerPeriodPence); });
+      $$('[data-money="maxRentPence"]', panels.active).forEach(function (el) { el.textContent = money(v.maxRentPence); });
+      $$('[data-text="periodLong"]', panels.active).forEach(function (el) { el.textContent = periodLong(Number(v.periodMinutes) || 60); });
+    }
     fill({
       cutoffLabel: cutoffText(v.cutoffMs, v.cutoffLabel), total: money(v.totalPence), due: money(v.duePence), refunded: money(v.refundedPence || v.paidPence),
       deadline: v.cutoffAt ? new Date(v.cutoffAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "",
