@@ -19,7 +19,7 @@ const { S } = require("../lib/rental/states");
 // ---- config -----------------------------------------------------------------------------------------------------
 test("config defaults are the spec's numbers, all in pence", () => {
   const c = loadConfig({});
-  assert.deepEqual(c.pricing, { pricePerHourPence: 300, firstChargePence: 300, maxRentPence: 2000, nonReturnFeePence: 2000, cutoffHours: 12, cutoffMinutesOverride: 0 });
+  assert.deepEqual(c.pricing, { periodMinutes: 60, pricePerPeriodPence: 300, firstChargePence: 300, maxRentPence: 2000, nonReturnFeePence: 2000, cutoffHours: 12, cutoffMinutesOverride: 0 });
   assert.equal(cutoffMs(c), 12 * 3600e3);
   assert.equal(c.currency, "gbp");
   assert.equal(pricing.maxTotalPence(c.pricing), 4000);
@@ -423,6 +423,11 @@ test("every column the service writes exists in the SQL migration (a fake store 
   const sql = fs.readFileSync(require("node:path").join(__dirname, "..", "supabase", "migrations", "0001_rentals.sql"), "utf8");
   const table = sql.match(/create table if not exists public\.rentals \(([\s\S]*?)\n\);/)[1];
   const columns = new Set(table.split("\n").map((l) => (l.match(/^\s{2}([a-z_]+)\s+[a-z]/) || [])[1]).filter(Boolean));
+  // Columns added to rentals by later migrations count too.
+  const dir = require("node:path").join(__dirname, "..", "supabase", "migrations");
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".sql"))) {
+    for (const m of fs.readFileSync(require("node:path").join(dir, f), "utf8").matchAll(/alter table public\.rentals add column if not exists ([a-z_]+)/g)) columns.add(m[1]);
+  }
   assert.ok(columns.size > 30);
 
   const { HOUR, MIN } = require("./rental-helpers");

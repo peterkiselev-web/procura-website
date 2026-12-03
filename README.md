@@ -115,6 +115,17 @@ Fastest path to switch it on with Netlify instead:
 
 Staff rentals show in `/admin` as "staff: Name" and "free (staff)", and in the Supabase table `rentals` with `staff_name` set and `paid_pence` 0.
 
+### Change the QR price
+
+The QR price is a setting, so no code change is needed. Rent is counted in periods, and any started period counts in full.
+
+- `RENTAL_PERIOD_MINUTES`: 15, 20, 30 or 60 (default 60).
+- `RENTAL_PRICE_PER_PERIOD_PENCE`: the price of one period (default 300). What is paid up front is one period, unless `RENTAL_FIRST_CHARGE_PENCE` is set.
+- Example, 2.25 GBP per 30 minutes: `RENTAL_PERIOD_MINUTES=30` and `RENTAL_PRICE_PER_PERIOD_PENCE=225`. Then a 20 minute rental costs 2.25, 70 minutes 6.75, and the 20.00 rent cap is reached at 4.5 hours.
+- The page, the wording the customer agrees to (English and Arabic) and the terms page all follow the settings.
+- Each rental saves the price it was taken at (`rentals.price_terms`, migration `0006`) and is charged at that price to the end, so a change never touches rentals already out. The caps can only come down: the lower of the saved cap and today's setting applies.
+- To change it: set the variables in Netlify, then Trigger deploy. Check `https://procuracharge.com/api/rent/station?station=AJ1&check=0` shows the new `pricing`. Tell the supplier, so the machine's own tap-to-pay price matches.
+
 ### Phone call when the machine is offline (Bland)
 
 The site phones the owner when a machine goes offline, through Bland (bland.ai), in Bland's "Jarvis" voice. It runs inside the every-minute job (`netlify/functions/rent-cron.js`, logic in `lib/rental/alerts.js`), so it needs no Claude session and no computer left on.
@@ -287,6 +298,7 @@ Also check on a real phone, in test mode: Apple Pay and Google Pay appear and co
 | "We couldn't start the payment" every time | Stripe API 2026-09-30.endive removed `payment_method_types` | Fixed in code (`allowed_payment_method_types`, version pinned). Run `?stripe=1` |
 | Paid, page stuck on "Confirming your payment" | Webhook not delivered (it was in another Stripe environment) | Fixed in code: the server now asks Stripe directly. Still put the webhook in the same environment as the keys |
 | Merged code never appears on the live site | Netlify credits used up | Upgrade the Netlify plan, then trigger a deploy |
+| Merged code never appears, no "Deploy Preview" on pull requests, and the Netlify deploy list shows nothing new (seen 1 to 2 Dec 2026) | The GitHub to Netlify link stopped passing on changes, though both sides looked fine | Netlify, Project configuration, Repository, Manage repository, link the same repository again. Until then, Trigger deploy publishes `main` |
 | Times in the admin list 8 hours out | Supplier times are China time | `BAJIE_TIME_ZONE=Asia/Shanghai` |
 | Machine shown offline although it is on | Supplier field `online`, not `isOnline` | Fixed in code |
 

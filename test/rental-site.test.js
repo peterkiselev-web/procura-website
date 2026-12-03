@@ -62,7 +62,7 @@ test("the rent page states the fee and the cut-off on the page itself, not only 
   const rent = read("rent.html");
   // The consent wording states the price per hour, the cap, the 12 hour cut-off, the fee and the maximum (see copy.js),
   // and it sits directly above the pay button it applies to.
-  assert.match(rent, /data-money-short="pricePerHourPence"/, "the big price is the hourly rate");
+  assert.match(rent, /data-money-short="pricePerPeriodPence"/, "the big price is the price per period (an hour unless set otherwise)");
   assert.ok(!/capped at/.test(rent), "the price box shows only the hourly rate; the cap is in the consent wording");
   assert.ok(rent.indexOf('data-i18n="seated"') > 0 && rent.indexOf('data-i18n="seated"') < rent.indexOf("payment-element"), "seated customers are told to call staff before they pay");
   assert.match(rent, /data-i18n="activeSeated"/, "and that staff bring it once it is out");
@@ -93,7 +93,16 @@ test("the terms page shows the configured prices and the exact consent wording, 
   assert.match(terms, /<meta name="robots" content="noindex">/);
   // Other settings change the page.
   const t = termsTokens(loadConfig({ RENTAL_PRICE_PER_HOUR_PENCE: "250", RENTAL_MAX_RENT_PENCE: "1500", RENTAL_NON_RETURN_FEE_PENCE: "1000", RENTAL_CUTOFF_HOURS: "6", RENTAL_FIRST_CHARGE_PENCE: "250" }));
-  assert.equal(t["@@PRICE_PER_HOUR@@"], "£2.50");
+  assert.equal(t["@@PRICE_PER_PERIOD@@"], "£2.50");
+  assert.equal(t["@@FIRST_PERIOD@@"], "the first hour");
+  // Half-hour pricing changes the wording and the worked examples, from the same settings.
+  const half = termsTokens(loadConfig({ RENTAL_PERIOD_MINUTES: "30", RENTAL_PRICE_PER_PERIOD_PENCE: "225" }));
+  assert.equal(half["@@FIRST_CHARGE@@"], "£2.25", "the first charge follows the period price unless set");
+  assert.equal(half["@@FIRST_PERIOD@@"], "the first 30 minutes");
+  assert.equal(half["@@FURTHER_PERIOD@@"], "each further 30 minutes or part of it");
+  assert.match(half["@@TIME_RULE@@"], /after 20 minutes you pay only the first 30 minutes \(£2\.25\)/);
+  assert.match(half["@@TIME_RULE@@"], /3 lots of 30 minutes \(£6\.75\)/);
+  assert.match(half["@@CONSENT_TEXT@@"], /£2\.25 now, and later, without me present, £2\.25 for each further 30 minutes or part of it/);
   assert.equal(t["@@MAX_TOTAL@@"], "£25.00");
   assert.equal(t["@@CUTOFF@@"], "6 hours");
   assert.match(t["@@CONSENT_TEXT@@"], /£10\.00 non-return fee/);

@@ -14,15 +14,15 @@
 
     <h3 style="margin:48px 0 16px">What it costs</h3>
     <ul>
-      <li>You pay <strong>@@FIRST_CHARGE@@</strong> when you rent. That covers the first hour.</li>
-      <li>After that, each further hour or part of an hour is <strong>@@PRICE_PER_HOUR@@</strong>. Rent for one rental is never more than <strong>@@MAX_RENT@@</strong>.</li>
+      <li>You pay <strong>@@FIRST_CHARGE@@</strong> when you rent. That covers @@FIRST_PERIOD@@.</li>
+      <li>After that, @@FURTHER_PERIOD@@ is <strong>@@PRICE_PER_PERIOD@@</strong>. Rent for one rental is never more than <strong>@@MAX_RENT@@</strong>.</li>
       <li>If you don't return the power bank within <strong>@@CUTOFF@@</strong>, we also charge a non-return fee of <strong>@@NON_RETURN_FEE@@</strong>.</li>
       <li>The most we can charge for one rental is <strong>@@MAX_TOTAL@@</strong> (@@MAX_RENT@@ rent plus the @@NON_RETURN_FEE@@ fee).</li>
     </ul>
     <p>All prices are in pounds sterling.</p>
 
     <h3 style="margin:48px 0 16px">How the time is counted</h3>
-    <p>The clock starts when the machine releases the power bank and stops when the machine records it back. Any started hour counts as a full hour. If you return it after 40 minutes you pay only the first hour. If you return it after 2 hours and 10 minutes you pay for three hours.</p>
+    <p>The clock starts when the machine releases the power bank and stops when the machine records it back. @@TIME_RULE@@</p>
 
     <h3 style="margin:48px 0 16px">Your saved card</h3>
     <p>When you pay, your card or wallet is saved with our payment provider, Stripe, so we can take the charges described on this page without you being there. We never see or store your full card number. By paying you agree to this wording, which is also shown next to the pay button and kept with your rental:</p>
