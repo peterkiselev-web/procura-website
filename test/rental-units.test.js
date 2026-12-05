@@ -478,6 +478,7 @@ test("setup check: names what is missing without ever showing a value", async ()
   assert.deepEqual(JSON.parse(ready.body), {
     ok: true, ready: true, problems: [], staff: { on: false, codes: 0, maxOutPerMachine: 2, dailyPerPerson: 1, dailyPerMachine: 2, freeHours: 3, problems: [], storedCodes: 0 },
     alerts: { on: false, hours: "16-4", timeZone: "Europe/London", everyMinutes: 5, confirmChecks: 2, repeatHours: 6, voice: "Jarvis", greetsByName: false, problems: [] },
+    notify: { staffEmails: false, recipients: 0, problems: [] },
   });
 });
 

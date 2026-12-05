@@ -126,6 +126,15 @@ The QR price is a setting, so no code change is needed. Rent is counted in perio
 - Each rental saves the price it was taken at (`rentals.price_terms`, migration `0006`) and is charged at that price to the end, so a change never touches rentals already out. The caps can only come down: the lower of the saved cap and today's setting applies.
 - To change it: set the variables in Netlify, then Trigger deploy. Check `https://procuracharge.com/api/rent/station?station=AJ1&check=0` shows the new `pricing`. Tell the supplier, so the machine's own tap-to-pay price matches.
 
+### Email when a staff member takes a free power bank
+
+Each time a staff power bank actually comes out of the machine, the owner gets one email: who took it, when, until when it is free, and how many that person and the whole team have had in the last 24 hours against the limits. Sent through Resend (resend.com) from `lib/rental/notify.js`. Guests never trigger it, and a failed email is only logged: it never holds up or changes a rental.
+
+- `RESEND_API_KEY`: a Resend API key (Resend, API Keys, Create, "Sending access"). Tick "Contains secret values" in Netlify.
+- `STAFF_ALERT_EMAIL`: where to send it (up to 3 addresses, commas between).
+- `NOTIFY_FROM` (optional): the sender. The default, `Procura Charge <onboarding@resend.dev>`, works with no domain set up, but Resend then only delivers to the email address the Resend account was opened with. To send to other addresses, verify `procuracharge.com` in Resend (it gives DNS records to add in Netlify, Domain management) and set `NOTIFY_FROM` to, for example, `Procura Charge <alerts@procuracharge.com>`.
+- Check: the health check shows `notify.staffEmails: true`. If an email fails, the Netlify function log says why (`[rental:notify]`).
+
 ### Phone call when the machine is offline (Bland)
 
 The site phones the owner when a machine goes offline, through Bland (bland.ai), in Bland's "Jarvis" voice. It runs inside the every-minute job (`netlify/functions/rent-cron.js`, logic in `lib/rental/alerts.js`), so it needs no Claude session and no computer left on.
