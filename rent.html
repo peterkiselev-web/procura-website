@@ -115,7 +115,7 @@
         <div class="form-status" role="status" aria-live="polite"></div>
         <button class="btn" type="submit" id="pay-button" disabled><span class="btn-text" data-i18n="payButton">Pay <span data-money-short="firstChargePence"></span> and get a power bank</span> <span class="arrow" aria-hidden="true">&rarr;</span></button>
         <p class="rent-assure pay-only" data-i18n="assure">If no power bank comes out, you're refunded automatically. Payments are handled securely by Stripe.</p>
-        <p class="rent-assure hold-only" data-i18n="assureHold">This is a hold, not a payment. When you return it, we take only the rent and release the rest. If no power bank comes out, the hold is released straight away. Payments are handled securely by Stripe.</p>
+        <p class="rent-assure hold-only" data-i18n="assureHold">This is a hold, not a payment. You pay only for the time you use: when you return it, the rent comes out of the hold and the rest is released<span data-hold-over>, and anything over <span data-money-short="holdPence"></span> goes on your card</span>. If no power bank comes out, the hold is released straight away. Payments are handled securely by Stripe.</p>
       </div>
     </form>
 
@@ -177,9 +177,11 @@
     </div>
 
     <div class="wl-panel" data-state="refunded" hidden tabindex="-1">
-      <span class="label" data-i18n="refundedLabel">Refunded</span>
+      <span class="label pay-only" data-i18n="refundedLabel">Refunded</span>
+      <span class="label hold-only" data-i18n="holdReleasedLabel">Hold released</span>
       <h2 data-i18n="noReleaseTitle">We couldn't release a power bank.</h2>
       <p class="pay-only" data-i18n="refundedText">Your <strong data-text="refunded"></strong> has been refunded in full. It can take 5 to 10 working days to show on your statement. You have not been charged anything else.</p>
+      <p data-card-has-one hidden data-i18n="cardHasOneText"><strong>This card already has a power bank out.</strong> One card can have one power bank at a time. Please return the first one, or use a different card.</p>
       <p class="hold-only" data-i18n="holdReleasedText">The hold on your card has been released and nothing was taken. Your bank decides how quickly it shows as available again, usually straight away.</p>
       <p class="muted"><button class="btn btn--ghost" type="button" data-action="again"><span class="btn-text" data-i18n="tryAgain">Try again</span></button></p>
     </div>

@@ -63,7 +63,7 @@
     payButton: "ادفع <span data-money-short=\"firstChargePence\"></span> واستلم الباور بانك",
     payButtonHold: "احجز <span data-money-short=\"holdPence\"></span> واستلم الباور بانك",
     assure: "إذا لم يخرج الباور بانك، نردّ لك المبلغ تلقائياً. تتم معالجة الدفع بأمان عبر Stripe.",
-    assureHold: "هذا حجز مؤقت وليس دفعاً. عند إعادته، نخصم الإيجار فقط ونُفرج عن الباقي. إذا لم يخرج الباور بانك، يُفرج عن المبلغ المحجوز فوراً. تتم معالجة الدفع بأمان عبر Stripe.",
+    assureHold: "هذا حجز مؤقت وليس دفعاً. تدفع فقط مقابل الوقت الذي تستخدمه: عند إعادته، يُخصم الإيجار من المبلغ المحجوز ويُفرج عن الباقي<span data-hold-over>، ويُخصم أي مبلغ يزيد على <span data-money-short=\"holdPence\"></span> من بطاقتك</span>. إذا لم يخرج الباور بانك، يُفرج عن المبلغ المحجوز فوراً. تتم معالجة الدفع بأمان عبر Stripe.",
     activeLabel: "جاهز",
     activeTitle: "خذ الباور بانك",
     activeOut: "لقد خرج من الجهاز الآن. خذه من الفتحة المفتوحة.",
@@ -82,6 +82,8 @@
     noReleaseTitle: "تعذّر إخراج باور بانك.",
     refundedText: "تم استرداد <strong data-text=\"refunded\"></strong> بالكامل. قد يستغرق ظهوره في كشف حسابك من 5 إلى 10 أيام عمل. لم يتم خصم أي مبلغ آخر منك.",
     tryAgain: "حاول مرة أخرى",
+    holdReleasedLabel: "تم الإفراج عن الحجز",
+    cardHasOneText: "<strong>هذه البطاقة لديها باور بانك مستأجر بالفعل.</strong> يمكن لكل بطاقة استئجار باور بانك واحد فقط في الوقت نفسه. يرجى إعادة الأول أو استخدام بطاقة أخرى.",
     holdReleasedText: "تم الإفراج عن المبلغ المحجوز على بطاقتك ولم يُخصم أي شيء. يحدد البنك مدى سرعة ظهوره كرصيد متاح، وعادةً يكون ذلك فوراً.",
     holdReleasingText: "نقوم الآن بالإفراج عن المبلغ المحجوز على بطاقتك. لم يُخصم أي شيء. ستتحدّث هذه الصفحة عند الانتهاء.",
     refundingLabel: "جارٍ الاسترداد",
@@ -213,6 +215,8 @@
     });
   }
   function fillMoney(pricing) {
+    // "anything over £5 goes on your card": only when the rent can come to more than the hold.
+    $$("[data-hold-over]", root).forEach(function (el) { el.hidden = !(pricing && pricing.holdPence > 0 && pricing.holdPence < pricing.maxRentPence); });
     $$("[data-money]", root).forEach(function (el) {
       var key = el.getAttribute("data-money");
       if (pricing && pricing[key] !== undefined) el.textContent = money(pricing[key]);
@@ -309,6 +313,8 @@
 
   function applyView(v) {
     updateMeter(v);
+    // Nothing came out because this card already has a power bank out: say so on the refund or released-hold message.
+    $$("[data-card-has-one]", root).forEach(function (el) { el.hidden = !(v && v.cardHasOne); });
     // A rental keeps the price it was paid at: show its own price and period in the rules, not today's.
     if (v && v.pricePerPeriodPence) {
       $$('[data-money="pricePerPeriodPence"]', panels.active).forEach(function (el) { el.textContent = money(v.pricePerPeriodPence); });

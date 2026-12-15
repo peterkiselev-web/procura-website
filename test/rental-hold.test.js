@@ -26,8 +26,11 @@ async function returnAfter(h, r, minutes) {
 }
 
 test("settings: the hold defaults to the rent cap, 0 switches it off, and silly values are refused", () => {
-  assert.equal(loadConfig({}).pricing.holdPence, 2000);
-  assert.equal(loadConfig({ RENTAL_MAX_RENT_PENCE: "1500" }).pricing.holdPence, 1500, "follows the cap unless set");
+  assert.equal(loadConfig({}).pricing.holdPence, 500, "5.00 by default");
+  assert.equal(loadConfig({ RENTAL_MAX_RENT_PENCE: "400" }).pricing.holdPence, 400, "never more than the rent cap");
+  assert.equal(loadConfig({ RENTAL_PRICE_PER_HOUR_PENCE: "800" }).pricing.holdPence, 800, "never less than one period");
+  assert.equal(loadConfig({}).onePerCard, true, "one power bank per card at a time, by default");
+  assert.equal(loadConfig({ RENTAL_ONE_PER_CARD: "no" }).onePerCard, false);
   assert.equal(loadConfig({ RENTAL_HOLD_PENCE: "0" }).pricing.holdPence, 0);
   assert.throws(() => loadConfig({ RENTAL_HOLD_PENCE: "10" }), /at least the price of one period/);
   assert.throws(() => loadConfig({ RENTAL_HOLD_PENCE: "5000" }), /cannot be more than the most/);
@@ -190,10 +193,11 @@ test("a rental started before holds existed still settles the old way after the 
 test("two rentals on one declined card: the second is not tried seconds after the first, and retries are a day apart", async () => {
   // Up-front mode, as on 15 Dec 2026: one person rented two power banks, both came back at about the same time, and
   // both later charges went to the same card that had run out of money.
-  const h = setup({ ...LIVE, RENTAL_HOLD_PENCE: "0" });
+  // (The one-power-bank-per-card rule would stop the second rental today; it is off here to replay that night.)
+  const h = setup({ ...LIVE, RENTAL_HOLD_PENCE: "0", RENTAL_ONE_PER_CARD: "no" });
   const a = await h.rentUntilActive();
   const b = await h.rentUntilActive();
-  h.fakeStripe.fingerprints.set("pm_card_visa", "fp_same_card"); // both paid with the same card
+  for (const pm of ["pm_card_visa", "pm_card_visa_2"]) h.fakeStripe.fingerprints.set(pm, "fp_same_card"); // both paid with the same card
   h.fakeStripe.controls.decline = "insufficient_funds";
   h.advance(80 * MIN);
   h.supplier.simulateReturn(a.row.trade_no, h.clock.t);
@@ -231,4 +235,87 @@ test("one rental on its own still gets its normal retries", async () => {
   for (let i = 0; i < 3; i++) { h.advance(24 * HOUR + MIN); await h.service.runJobs(); }
   assert.equal(offSession(h).length, 3);
   assert.equal((await h.store.get(r.rentalId)).status, S.PAYMENT_FAILED);
+});
+
+const FIVE = { ...LIVE, RENTAL_HOLD_PENCE: "500" };
+
+test("a 5.00 hold: 30 minutes takes 2.25 and releases 2.75, and an hour and a half takes the 5.00 plus 1.75 on the card", async () => {
+  let h = setup(FIVE);
+  let r = await h.rentUntilActive();
+  let row = await returnAfter(h, r, 25);
+  assert.equal(row.status, S.SETTLED);
+  assert.equal(captures(h)[0].params.amount_to_capture, "225");
+  assert.equal(offSession(h).length, 0);
+
+  h = setup(FIVE);
+  r = await h.rentUntilActive();
+  row = await returnAfter(h, r, 85);
+  assert.equal(row.status, S.SETTLED);
+  assert.equal(captures(h)[0].params.amount_to_capture, "500", "the whole hold");
+  assert.equal(offSession(h).length, 1);
+  assert.equal(offSession(h)[0].params.amount, "175", "only what the hold did not cover");
+  assert.equal(row.paid_pence + row.charged_extra_pence, 675);
+  assert.match(row.consent_text, /will hold £5\.00 on this card now/);
+  assert.match(row.consent_text, /any rent over the hold from this card without me present/);
+});
+
+test("a 5.00 hold on an empty card: the hold still pays 5.00 even when the rest is declined", async () => {
+  const h = setup(FIVE);
+  const r = await h.rentUntilActive();
+  h.fakeStripe.controls.decline = "insufficient_funds";
+  const row = await returnAfter(h, r, 85);
+  assert.equal(row.paid_pence, 500, "the 5.00 is safe");
+  assert.equal(row.status, S.RETURNED, "the last 1.75 is tried again later");
+  assert.equal(row.due_pence, 175);
+});
+
+test("one power bank per card: the same card cannot take a second one while the first is out", async () => {
+  const h = setup(FIVE);
+  const first = await h.rentUntilActive();
+  // The same person scans again two minutes later and pays with the same card.
+  h.advance(2 * MIN);
+  const s = await h.start();
+  const row0 = await h.store.get(s.json.rentalId);
+  h.fakeStripe.fingerprints.set("pm_card_visa_2", h.fakeStripe.fingerprints.get("pm_card_visa") || "fp_pm_card_visa");
+  await h.pay(row0.stripe_payment_intent_id);
+  const second = await h.store.get(row0.id);
+  assert.equal(second.status, S.RELEASE_FAILED_REFUNDED);
+  assert.ok(second.flags.includes("card_has_one"));
+  assert.equal(createOrders(h).length, 1, "no second power bank");
+  assert.equal(h.fakeStripe.state.intents.get(row0.stripe_payment_intent_id).status, "canceled", "the hold is handed straight back");
+  const view = (await h.service.getStatus({ id: row0.id, token: s.json.token })).json;
+  assert.equal(view.state, "refunded");
+  assert.equal(view.cardHasOne, true, "the page explains why");
+
+  // Once the first is back, the same card can rent again.
+  await returnAfter(h, first, 30);
+  const again = await h.start();
+  const row1 = await h.store.get(again.json.rentalId);
+  h.fakeStripe.fingerprints.set("pm_card_visa_3", h.fakeStripe.fingerprints.get("pm_card_visa_2"));
+  await h.pay(row1.stripe_payment_intent_id);
+  assert.equal((await h.store.get(row1.id)).status, S.RELEASING);
+  assert.equal(createOrders(h).length, 2);
+});
+
+test("one power bank per card: a different card is never held up, and paying up front gets a full refund", async () => {
+  const h = setup({ ...LIVE, RENTAL_HOLD_PENCE: "0" });
+  await h.rentUntilActive();
+  const other = await h.rentUntilActive(); // a different card (its own fingerprint)
+  assert.equal(other.row.status, S.ACTIVE);
+  const s = await h.start();
+  const row0 = await h.store.get(s.json.rentalId);
+  h.fakeStripe.fingerprints.set("pm_card_visa_3", "fp_pm_card_visa");
+  await h.pay(row0.stripe_payment_intent_id);
+  const after = await h.store.get(row0.id);
+  assert.equal(after.status, S.RELEASE_FAILED_REFUNDED);
+  assert.equal(after.refunded_pence, 225, "the 2.25 is refunded in full");
+  assert.equal(createOrders(h).length, 2);
+});
+
+test("one power bank per card: if the card cannot be looked up, the customer still gets their power bank", async () => {
+  const h = setup(FIVE);
+  await h.rentUntilActive();
+  h.stripe.cardFingerprint = async () => { throw new Error("Stripe unreachable"); };
+  const r = await h.rentUntilActive();
+  assert.equal(r.row.status, S.ACTIVE);
 });
