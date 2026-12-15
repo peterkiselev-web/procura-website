@@ -58,14 +58,14 @@
     errorText: "يرجى تحديث الصفحة بعد دقيقة. لم يتم خصم أي مبلغ منك. إذا استمرت المشكلة، راسلنا على <a href=\"mailto:peter@procuracharge.com\">peter@procuracharge.com</a>.",
     fastTag: "شحن فائق السرعة · الكابلات مدمجة",
     consentLead: "بالمتابعة، فإنك توافق على شروط الإيجار:",
-    holdNote: "حجز <span data-money-short=\"holdPence\"></span> على البطاقة. تدفع فقط مقابل الوقت الذي تستخدمه، ويُعاد إليك الباقي.",
-    cardHasOneTitle: "هذه البطاقة لديها باور بانك مستأجر بالفعل.",
+    holdNote: "حجز مؤقت بقيمة <span data-money-short=\"holdPence\"></span> على بطاقتك. تدفع فقط مقابل الوقت الذي تستخدمه، ويُعاد إليك الباقي.",
+    cardHasOneTitle: "يوجد باور بانك مستأجر بهذه البطاقة بالفعل.",
     termsLink: "شروط الإيجار الكاملة (بالإنجليزية)",
     securePay: "دفع آمن",
     payButton: "ادفع <span data-money-short=\"firstChargePence\"></span> واستلم الباور بانك",
     payButtonHold: "احجز <span data-money-short=\"holdPence\"></span> واستلم الباور بانك",
     assure: "إذا لم يخرج الباور بانك، نردّ لك المبلغ تلقائياً. تتم معالجة الدفع بأمان عبر Stripe.",
-    assureHold: "هذا حجز مؤقت وليس دفعاً. تدفع فقط مقابل الوقت الذي تستخدمه: عند إعادته، يُخصم الإيجار من المبلغ المحجوز ويُفرج عن الباقي<span data-hold-over>، ويُخصم أي مبلغ يزيد على <span data-money-short=\"holdPence\"></span> من بطاقتك</span>. إذا لم يخرج الباور بانك، يُفرج عن المبلغ المحجوز فوراً. تتم معالجة الدفع بأمان عبر Stripe.",
+    assureHold: "هذا حجز مؤقت وليس دفعة. تدفع فقط مقابل الوقت الذي تستخدمه: عند إعادة الباور بانك، يُخصم الإيجار من المبلغ المحجوز ويُعاد إليك الباقي<span data-hold-over>، ويُخصم أي مبلغ يزيد على <span data-money-short=\"holdPence\"></span> من بطاقتك</span>. إذا لم يخرج الباور بانك، يُلغى الحجز فوراً. تتم معالجة الدفع بأمان عبر Stripe.",
     activeLabel: "جاهز",
     activeTitle: "خذ الباور بانك",
     activeOut: "لقد خرج من الجهاز الآن. خذه من الفتحة المفتوحة.",
@@ -84,10 +84,10 @@
     noReleaseTitle: "تعذّر إخراج باور بانك.",
     refundedText: "تم استرداد <strong data-text=\"refunded\"></strong> بالكامل. قد يستغرق ظهوره في كشف حسابك من 5 إلى 10 أيام عمل. لم يتم خصم أي مبلغ آخر منك.",
     tryAgain: "حاول مرة أخرى",
-    holdReleasedLabel: "تم الإفراج عن الحجز",
-    cardHasOneText: "يمكن لكل بطاقة استئجار باور بانك واحد فقط في الوقت نفسه. أعِد الأول، أو حاول مرة أخرى ببطاقة مختلفة.",
-    holdReleasedText: "تم الإفراج عن المبلغ المحجوز على بطاقتك ولم يُخصم أي شيء. يحدد البنك مدى سرعة ظهوره كرصيد متاح، وعادةً يكون ذلك فوراً.",
-    holdReleasingText: "نقوم الآن بالإفراج عن المبلغ المحجوز على بطاقتك. لم يُخصم أي شيء. ستتحدّث هذه الصفحة عند الانتهاء.",
+    holdReleasedLabel: "أُلغي الحجز",
+    cardHasOneText: "يمكن استئجار باور بانك واحد فقط بكل بطاقة في الوقت نفسه. أعِد الباور بانك الأول، أو حاول مرة أخرى ببطاقة أخرى.",
+    holdReleasedText: "أُلغي الحجز على بطاقتك ولم يُخصم أي مبلغ. يحدد بنكك متى يظهر المبلغ في رصيدك المتاح، وغالباً يكون ذلك فوراً.",
+    holdReleasingText: "نقوم الآن بإلغاء الحجز على بطاقتك. لم يُخصم أي مبلغ. ستتحدّث هذه الصفحة عند الانتهاء.",
     refundingLabel: "جارٍ الاسترداد",
     refundingText: "نقوم الآن باسترداد مبلغك. ستتحدّث هذه الصفحة عند الانتهاء. لم يتم خصم أي مبلغ آخر منك.",
     lateLabel: "لم تتم الإعادة في الوقت المحدد",
@@ -116,7 +116,7 @@
     holding: ["Confirming...", "جارٍ التأكيد..."],
     heldLabel: ["Card hold confirmed", "تم تأكيد الحجز"],
     waitLongHold: ["This is taking longer than usual. Please keep this page open and don't try again. If no power bank comes out, the hold on your card is released automatically.",
-      "يستغرق الأمر وقتاً أطول من المعتاد. يرجى إبقاء هذه الصفحة مفتوحة وعدم المحاولة مرة أخرى. إذا لم يخرج الباور بانك، سيتم الإفراج عن المبلغ المحجوز على بطاقتك تلقائياً."],
+      "يستغرق الأمر وقتاً أطول من المعتاد. يرجى إبقاء هذه الصفحة مفتوحة وعدم المحاولة مرة أخرى. إذا لم يخرج الباور بانك، يُلغى الحجز على بطاقتك تلقائياً."],
     confirmingLabel: ["Confirming payment", "جارٍ تأكيد الدفع"],
     paidLabel: ["Payment received", "تم استلام الدفع"],
     confirmingTitle: ["Confirming your payment", "جارٍ تأكيد دفعتك"],
@@ -596,7 +596,13 @@
   var rentalId = params.get("rental"), token = params.get("t");
   function stationDetails() {
     api("/api/rent/station?station=" + encodeURIComponent(station) + "&check=0").then(function (res) {
-      if (res.json && res.json.station) { station_ = res.json; $("[data-station-line]").textContent = res.json.station.name; refill(); }
+      if (res.json && res.json.station) {
+        station_ = res.json;
+        $("[data-station-line]").textContent = res.json.station.name;
+        // Reopening a rental (scanning again, or after returning it) keeps the machine's language, as on first opening.
+        if (!hasSavedLang() && station_.station.lang && station_.station.lang !== LANG) setLang(station_.station.lang, false);
+        refill();
+      }
     }).catch(function () {});
   }
   if (rentalId && token) {
