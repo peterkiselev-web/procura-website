@@ -634,5 +634,9 @@ html { overflow-x: clip; }
 .staff-only { display: none; }
 .is-staff .staff-only { display: block; }
 .is-staff .guest-only { display: none; }
+/* Rent page: wording for a card hold (hold-only) or for paying the first period up front (pay-only). */
+.hold-only { display: none; }
+.is-hold .hold-only { display: block; }
+.is-hold .pay-only { display: none; }
 .rent-ar { font-size: 18px; line-height: 1.7; text-align: right; }
 .is-bone blockquote { margin: 16px 0; padding: 16px 20px; border-left: 3px solid var(--ink); background: rgba(10,10,10,0.05); border-radius: 0 12px 12px 0; }

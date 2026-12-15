@@ -68,7 +68,7 @@ test("2.25 per 30 minutes: not back by the cut-off means the 20.00 cap plus the 
 test("a rental keeps the price it was taken at: a price change never touches rentals already out", async () => {
   const h = setup(); // taken at 3.00 per hour
   const r = await h.rentUntilActive();
-  assert.deepEqual((await h.store.get(r.rentalId)).price_terms, { periodMinutes: 60, pricePerPeriodPence: 300, firstChargePence: 300, maxRentPence: 2000, nonReturnFeePence: 2000 });
+  assert.deepEqual((await h.store.get(r.rentalId)).price_terms, { periodMinutes: 60, pricePerPeriodPence: 300, firstChargePence: 300, maxRentPence: 2000, nonReturnFeePence: 2000, holdPence: 0 });
   // The price changes to 2.25 per 30 minutes while it is out (a new deploy with new settings).
   const after = createService({ store: h.store, supplier: h.supplier, stripe: h.stripe, config: loadConfig({ ...ENV, ...HALF }), now: () => h.clock.t });
   h.advance(70 * MIN);

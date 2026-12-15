@@ -71,10 +71,11 @@
         <div class="rent-skel rent-skel--element" data-pay-skeleton aria-hidden="true"></div>
         <div id="payment-element" aria-labelledby="pay-label"></div>
         <span class="err" id="payment-error" aria-live="polite"></span>
-        <p class="rent-consent-text"><strong data-i18n="consentLead">By paying, you confirm:</strong> <span data-text="consentText"></span> <a href="rental-terms.html" target="_blank" rel="noopener" data-i18n="termsLink">Full rental terms</a></p>
+        <p class="rent-consent-text"><strong data-i18n="consentLead">By continuing, you confirm:</strong> <span data-text="consentText"></span> <a href="rental-terms.html" target="_blank" rel="noopener" data-i18n="termsLink">Full rental terms</a></p>
         <div class="form-status" role="status" aria-live="polite"></div>
         <button class="btn" type="submit" id="pay-button" disabled><span class="btn-text" data-i18n="payButton">Pay <span data-money-short="firstChargePence"></span> and get a power bank</span> <span class="arrow" aria-hidden="true">&rarr;</span></button>
-        <p class="rent-assure" data-i18n="assure">If no power bank comes out, you're refunded automatically. Payments are handled securely by Stripe.</p>
+        <p class="rent-assure pay-only" data-i18n="assure">If no power bank comes out, you're refunded automatically. Payments are handled securely by Stripe.</p>
+        <p class="rent-assure hold-only" data-i18n="assureHold">This is a hold, not a payment. When you return it, we take only the rent and release the rest. If no power bank comes out, the hold is released straight away. Payments are handled securely by Stripe.</p>
       </div>
     </form>
 
@@ -107,7 +108,7 @@
         <p class="rent-meter__next" data-text="meterNext"></p>
       </div>
       <p class="muted staff-only" data-i18n="staffActiveRules">It's free for <strong data-text="cutoffLabel"></strong>. Please put it back in the machine by <strong data-text="deadline"></strong>, so the next person can use it.</p>
-      <p class="muted guest-only" data-i18n="activeRules">Return it to the machine within <strong data-text="cutoffLabel"></strong>, by <strong data-text="deadline"></strong>. Each further <span data-text="periodLong">started hour</span> is <strong data-money="pricePerPeriodPence"></strong> up to <strong data-money="maxRentPence"></strong> in total, and we take any extra from your saved card when you return it. After the cut-off a <strong data-money="nonReturnFeePence"></strong> fee applies.</p>
+      <p class="muted guest-only" data-i18n="activeRules">Return it to the machine within <strong data-text="cutoffLabel"></strong>, by <strong data-text="deadline"></strong>. Each further <span data-text="periodLong">started hour</span> is <strong data-money="pricePerPeriodPence"></strong> up to <strong data-money="maxRentPence"></strong> in total, and we take what you owe from your card when you return it. After the cut-off a <strong data-money="nonReturnFeePence"></strong> fee applies.</p>
       <p class="muted" data-i18n="activeClose">You can close this page. Scan the machine's code again at any time to see this page.</p>
       <form class="rent-receipt guest-only" novalidate>
         <label class="rent-receipt__label" data-i18n="receiptLabel">Want a receipt? Add your email and we'll send it. Optional.</label>
@@ -138,14 +139,16 @@
     <div class="wl-panel" data-state="refunded" hidden tabindex="-1">
       <span class="label" data-i18n="refundedLabel">Refunded</span>
       <h2 data-i18n="noReleaseTitle">We couldn't release a power bank.</h2>
-      <p data-i18n="refundedText">Your <strong data-text="refunded"></strong> has been refunded in full. It can take 5 to 10 working days to show on your statement. You have not been charged anything else.</p>
+      <p class="pay-only" data-i18n="refundedText">Your <strong data-text="refunded"></strong> has been refunded in full. It can take 5 to 10 working days to show on your statement. You have not been charged anything else.</p>
+      <p class="hold-only" data-i18n="holdReleasedText">The hold on your card has been released and nothing was taken. Your bank decides how quickly it shows as available again, usually straight away.</p>
       <p class="muted"><button class="btn btn--ghost" type="button" data-action="again"><span class="btn-text" data-i18n="tryAgain">Try again</span></button></p>
     </div>
 
     <div class="wl-panel" data-state="refunding" hidden tabindex="-1" role="status" aria-live="polite">
       <span class="label" data-i18n="refundingLabel">Refunding</span>
       <h2 data-i18n="noReleaseTitle">We couldn't release a power bank.</h2>
-      <p data-i18n="refundingText">We are refunding your payment now. This page will update when it is done. You have not been charged anything else.</p>
+      <p class="pay-only" data-i18n="refundingText">We are refunding your payment now. This page will update when it is done. You have not been charged anything else.</p>
+      <p class="hold-only" data-i18n="holdReleasingText">We are releasing the hold on your card now. Nothing has been taken. This page will update when it is done.</p>
     </div>
 
     <div class="wl-panel" data-state="expired" hidden tabindex="-1">

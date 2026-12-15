@@ -5,7 +5,7 @@ Read this first. The full setup and history is in `README.md`, section "QR renta
 ## What this is
 
 - Static marketing site for Procura (power bank rental stations, UK), built by `node build.js` from `src/pages/*.html` into the repo root, deployed by Netlify from `main` to https://procuracharge.com.
-- The QR rental system: a guest scans a code on a machine, opens `/rent?station=AJ1`, pays 3.00 GBP (Apple Pay, Google Pay or card via Stripe), and the server asks the machine (Bajie Charging API) to push out a power bank, watches for the return, and charges extra hours from the saved card, capped. **Live with real money since 16 Nov 2026** on machine AJ1 (Al Jawhara Garden, device `DTA59552`, opens in Arabic).
+- The QR rental system: a guest scans a code on a machine, opens `/rent?station=AJ1`, a card hold is placed (20.00 by default, `RENTAL_HOLD_PENCE`; Apple Pay, Google Pay or card via Stripe), and the server asks the machine (Bajie Charging API) to push out a power bank, watches for the return, then takes only the rent from the hold on return and releases the rest (the non-return fee, if any, is charged to the saved card), capped. **Live with real money since 16 Nov 2026** on machine AJ1 (Al Jawhara Garden, device `DTA59552`, opens in Arabic).
 - Code: `lib/rental/` (all business logic in `service.js`, settings in `config.js`, prices in `pricing.js`), Netlify functions in `netlify/functions/`, page `src/pages/rent.html` with `js/rent.js`, database Supabase (`supabase/migrations/`).
 
 ## Adding a new machine (the usual request)

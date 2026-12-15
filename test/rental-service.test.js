@@ -422,11 +422,13 @@ test("spec 11.6: a card that declines on the later charge shows as payment faile
   assert.equal(closes(h).length, 0, "not closed until settled or given up");
 
   await h.service.runJobs();
-  assert.equal((await h.store.get(r.rentalId)).settle_attempts, 1, "not retried before the wait is over");
+  h.advance(23 * HOUR);
+  await h.service.runJobs();
+  assert.equal((await h.store.get(r.rentalId)).settle_attempts, 1, "not retried before the wait (a day) is over");
   h.advance(61 * MIN);
   await h.service.runJobs();
   assert.equal((await h.store.get(r.rentalId)).settle_attempts, 2);
-  h.advance(61 * MIN);
+  h.advance(24 * HOUR + MIN);
   await h.service.runJobs();
   row = await h.store.get(r.rentalId);
   assert.equal(row.status, S.PAYMENT_FAILED);
