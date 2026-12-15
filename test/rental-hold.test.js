@@ -47,7 +47,7 @@ test("start places a 20.00 card hold (authorise only), saves the card, and recor
   assert.equal(create.params.metadata.kind, "hold");
   const row = await h.store.get(s.json.rentalId);
   assert.equal(row.price_terms.holdPence, 2000, "the hold is saved with the rental's price");
-  assert.match(row.consent_text, /will hold £20\.00 on this card now\. This is not a payment\./);
+  assert.match(row.consent_text, /We hold £20\.00 on your card now\. It's a hold, not a payment, and what you don't use comes back to you\./);
   const station = await h.service.getStation("AJ1", { check: false });
   assert.equal(station.json.pricing.holdPence, 2000);
   assert.equal(station.json.pricing.upfrontPence, 2000, "Apple Pay shows the hold amount");
@@ -255,8 +255,9 @@ test("a 5.00 hold: 30 minutes takes 2.25 and releases 2.75, and an hour and a ha
   assert.equal(offSession(h).length, 1);
   assert.equal(offSession(h)[0].params.amount, "175", "only what the hold did not cover");
   assert.equal(row.paid_pence + row.charged_extra_pence, 675);
-  assert.match(row.consent_text, /will hold £5\.00 on this card now/);
-  assert.match(row.consent_text, /any rent over the hold from this card without me present/);
+  assert.match(row.consent_text, /We hold £5\.00 on your card now/);
+  assert.match(row.consent_text, /If the rent comes to more than £5\.00, the rest is charged to your card at the same time, without you there\./);
+  assert.match(row.consent_text, /One card can rent one power bank at a time\.$/);
 });
 
 test("a 5.00 hold on an empty card: the hold still pays 5.00 even when the rest is declined", async () => {

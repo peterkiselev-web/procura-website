@@ -7,7 +7,7 @@ const path = require("node:path");
 const ROOT = path.join(__dirname, "..");
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 const { loadConfig } = require("../lib/rental/config");
-const { termsTokens, consentText } = require("../lib/rental/copy");
+const { termsTokens, consentText, consentPoints } = require("../lib/rental/copy");
 const { CSP } = require("../server.js");
 
 const toml = read("netlify.toml");
@@ -66,14 +66,15 @@ test("the rent page states the fee and the cut-off on the page itself, not only 
   assert.ok(!/capped at/.test(rent), "the price box shows only the hourly rate; the cap is in the consent wording");
   assert.ok(rent.indexOf('data-i18n="seated"') > 0 && rent.indexOf('data-i18n="seated"') < rent.indexOf("payment-element"), "seated customers are told to call staff before they pay");
   assert.match(rent, /data-i18n="activeSeated"/, "and that staff bring it once it is out");
-  assert.match(rent, /data-text="consentText"/);
-  const consentAt = rent.indexOf('data-text="consentText"'), buttonAt = rent.indexOf('id="pay-button"');
+  assert.match(rent, /data-consent-points/);
+  const consentAt = rent.indexOf("data-consent-points"), buttonAt = rent.indexOf('id="pay-button"');
   assert.ok(consentAt > 0 && consentAt < buttonAt, "the wording comes before the pay button");
   assert.ok(!/<(input|select|textarea)\b/.test(rent.slice(consentAt, buttonAt)), "nothing to fill in between the wording and the button");
-  assert.match(rent, /By continuing, you confirm:/, "the consent wording sits right above the pay button (worded for a payment or a card hold)");
+  assert.match(rent, /By continuing, you agree to the rental terms:/, "the consent wording sits right above the pay button (worded for a payment or a card hold)");
+  assert.match(rent, /data-i18n="holdNote"><span data-money-short="holdPence"><\/span> card hold\. You only pay for the time you use, and the rest comes back to you\./, "the hold is in the price box, said simply");
   assert.match(rent, /data-i18n="assureHold"[^>]*>This is a hold, not a payment\./, "with a card hold, the page says plainly it is a hold and not a payment");
   assert.match(rent, /data-i18n="holdReleasedText"/, "and what happens to the hold if no power bank comes out");
-  assert.match(rent, /data-card-has-one hidden data-i18n="cardHasOneText"><strong>This card already has a power bank out\.<\/strong>/, "and why, when the card already has one out");
+  assert.match(rent, /<h2 data-card-has-one hidden data-i18n="cardHasOneTitle">This card already has a power bank out\.<\/h2>/, "when the card already has one out, the screen leads with that");
   assert.match(rent, /id="pay-button"[^>]*>[\s\S]{0,80}data-money-short="firstChargePence"/, "the button says how much is taken now");
   assert.match(rent, /refunded automatically/, "and what happens if no power bank comes out");
   assert.ok(!/id="rent-form"[\s\S]*type="email"[\s\S]*id="pay-button"/.test(rent), "no email to type before paying");
@@ -92,7 +93,8 @@ test("the terms page shows the configured prices and the exact consent wording, 
   const c = loadConfig({});
   assert.ok(!/@@[A-Z_]+@@/.test(terms));
   for (const v of ["£3.00", "£20.00", "£40.00", "12 hours"]) assert.ok(terms.includes(v), v);
-  assert.ok(terms.includes(consentText(c)), "the consent shown at payment is quoted word for word");
+  for (const point of consentPoints(c)) assert.ok(terms.includes(point), `the terms page lists what customers agree to, word for word: ${point}`);
+  assert.equal(consentText(c), `By continuing, you agree to the rental terms: ${consentPoints(c).join(" ")}`);
   assert.match(terms, /<meta name="robots" content="noindex">/);
   // Other settings change the page.
   const t = termsTokens(loadConfig({ RENTAL_PRICE_PER_HOUR_PENCE: "250", RENTAL_MAX_RENT_PENCE: "1500", RENTAL_NON_RETURN_FEE_PENCE: "1000", RENTAL_CUTOFF_HOURS: "6", RENTAL_FIRST_CHARGE_PENCE: "250" }));
@@ -105,7 +107,7 @@ test("the terms page shows the configured prices and the exact consent wording, 
   assert.equal(half["@@FURTHER_PERIOD@@"], "each further 30 minutes or part of it");
   assert.match(half["@@TIME_RULE@@"], /after 20 minutes you pay only the first 30 minutes \(£2\.25\)/);
   assert.match(half["@@TIME_RULE@@"], /3 lots of 30 minutes \(£6\.75\)/);
-  assert.match(half["@@CONSENT_TEXT@@"], /£2\.25 now, and later, without me present, £2\.25 for each further 30 minutes or part of it/);
+  assert.match(half["@@CONSENT_TEXT@@"], /You pay £2\.25 now\. After that it's £2\.25 per 30 minutes \(or part of it\), charged to your card when you return the power bank, without you there\./);
   assert.equal(t["@@MAX_TOTAL@@"], "£25.00");
   // With a card hold (the default), the terms explain the hold instead of a payment up front.
   const held = termsTokens(loadConfig({ RENTAL_PERIOD_MINUTES: "30", RENTAL_PRICE_PER_PERIOD_PENCE: "225" }));
@@ -114,15 +116,19 @@ test("the terms page shows the configured prices and the exact consent wording, 
   assert.match(held["@@START_RULE@@"], /One card can have one power bank out at a time\./);
   assert.match(held["@@RENT_RULE@@"], /£2\.25<\/strong> for each 30 minutes or part of it, the first included/);
   assert.match(held["@@NO_RELEASE_RULE@@"], /release the hold on your card straight away and take nothing/);
-  assert.match(held["@@CONSENT_TEXT@@"], /will hold £5\.00 on this card now\. This is not a payment\. When I return the power bank, only the rent is taken from the hold: £2\.25 for each 30 minutes or part of it, never more than £20\.00, and any rent over the hold from this card without me present\./);
+  assert.match(held["@@SUMMARY_LIST@@"], /<li>We hold £5\.00 on your card now\. It's a hold, not a payment, and what you don't use comes back to you\.<\/li>/);
+  assert.match(held["@@SUMMARY_LIST@@"], /<li>You pay £2\.25 per 30 minutes \(or part of it\)\. It comes out of the hold when you return the power bank\.<\/li>/);
+  assert.match(held["@@SUMMARY_LIST@@"], /<li>If the rent comes to more than £5\.00, the rest is charged to your card at the same time, without you there\. Rent is never more than £20\.00\.<\/li>/);
+  assert.match(held["@@WHEN_LIST@@"], /<strong>When you return it:<\/strong> we take the rent from the hold \(and anything over it from your card\) and give back the rest straight away/);
+  assert.match(held["@@ONE_CARD_RULE@@"], /a second one won't come out\. The hold is released straight away\./);
   // A hold as big as the rent cap needs no "over the hold" wording.
   const full = termsTokens(loadConfig({ RENTAL_PERIOD_MINUTES: "30", RENTAL_PRICE_PER_PERIOD_PENCE: "225", RENTAL_HOLD_PENCE: "2000" }));
-  assert.doesNotMatch(full["@@CONSENT_TEXT@@"], /over the hold/);
+  assert.doesNotMatch(full["@@CONSENT_TEXT@@"], /more than £20\.00, the rest/);
   assert.doesNotMatch(full["@@START_RULE@@"], /difference is charged/);
-  assert.match(held["@@CONSENT_TEXT@@"], /most I can be charged is £40\.00\.$/);
-  assert.ok(terms.includes("A hold is not a payment"), "the built terms page uses the hold wording by default");
+  assert.match(held["@@CONSENT_TEXT@@"], /The most you can pay is £40\.00\. One card can rent one power bank at a time\.$/);
+  assert.ok(terms.includes("It's a hold, not a payment"), "the built terms page uses the hold wording by default");
   assert.equal(t["@@CUTOFF@@"], "6 hours");
-  assert.match(t["@@CONSENT_TEXT@@"], /£10\.00 non-return fee/);
+  assert.match(t["@@CONSENT_TEXT@@"], /A £10\.00 fee is charged to your card/);
 });
 
 test("no secret can reach a browser: nothing public mentions a key name, a key, or the supplier login", () => {

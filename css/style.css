@@ -550,7 +550,12 @@ html { overflow-x: clip; }
 #payment-element { min-height: 56px; }
 #payment-element input[data-test] { width: 100%; padding: 14px; font: inherit; border: 1px solid var(--line-light); border-radius: 10px; background: #fff; }
 /* Terms: small print right above the pay button they belong to */
-.rent-consent-text { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted-light); }
+.rent-consent-text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted-light); }
+.rent-consent-text p { margin: 0; }
+.rent-consent-list { margin: 8px 0 10px; padding-left: 20px; display: grid; gap: 6px; }
+[dir="rtl"] .rent-consent-list { padding-left: 0; padding-right: 20px; }
+.rent-price__hold { margin: 10px 0 0; font-size: 15px; line-height: 1.4; opacity: .85; }
+.rent-price__hold [data-money-short] { font-weight: 600; }
 .rent-consent-text strong { color: var(--ink); font-weight: 600; }
 .rent-consent-text a { white-space: nowrap; color: var(--ink); }
 /* The payment area: one enclosed, clearly secure box */

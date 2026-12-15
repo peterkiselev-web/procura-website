@@ -57,7 +57,9 @@
     errorTitle: "تعذّر علينا التحقق من الجهاز الآن.",
     errorText: "يرجى تحديث الصفحة بعد دقيقة. لم يتم خصم أي مبلغ منك. إذا استمرت المشكلة، راسلنا على <a href=\"mailto:peter@procuracharge.com\">peter@procuracharge.com</a>.",
     fastTag: "شحن فائق السرعة · الكابلات مدمجة",
-    consentLead: "بالمتابعة، فإنك تؤكد:",
+    consentLead: "بالمتابعة، فإنك توافق على شروط الإيجار:",
+    holdNote: "حجز <span data-money-short=\"holdPence\"></span> على البطاقة. تدفع فقط مقابل الوقت الذي تستخدمه، ويُعاد إليك الباقي.",
+    cardHasOneTitle: "هذه البطاقة لديها باور بانك مستأجر بالفعل.",
     termsLink: "شروط الإيجار الكاملة (بالإنجليزية)",
     securePay: "دفع آمن",
     payButton: "ادفع <span data-money-short=\"firstChargePence\"></span> واستلم الباور بانك",
@@ -83,7 +85,7 @@
     refundedText: "تم استرداد <strong data-text=\"refunded\"></strong> بالكامل. قد يستغرق ظهوره في كشف حسابك من 5 إلى 10 أيام عمل. لم يتم خصم أي مبلغ آخر منك.",
     tryAgain: "حاول مرة أخرى",
     holdReleasedLabel: "تم الإفراج عن الحجز",
-    cardHasOneText: "<strong>هذه البطاقة لديها باور بانك مستأجر بالفعل.</strong> يمكن لكل بطاقة استئجار باور بانك واحد فقط في الوقت نفسه. يرجى إعادة الأول أو استخدام بطاقة أخرى.",
+    cardHasOneText: "يمكن لكل بطاقة استئجار باور بانك واحد فقط في الوقت نفسه. أعِد الأول، أو حاول مرة أخرى ببطاقة مختلفة.",
     holdReleasedText: "تم الإفراج عن المبلغ المحجوز على بطاقتك ولم يُخصم أي شيء. يحدد البنك مدى سرعة ظهوره كرصيد متاح، وعادةً يكون ذلك فوراً.",
     holdReleasingText: "نقوم الآن بالإفراج عن المبلغ المحجوز على بطاقتك. لم يُخصم أي شيء. ستتحدّث هذه الصفحة عند الانتهاء.",
     refundingLabel: "جارٍ الاسترداد",
@@ -234,6 +236,14 @@
       fillMoney(station_.pricing);
       var consent = LANG === "ar" && station_.consentAr ? station_.consentAr : station_.consent;
       lastFill.consentText = consent ? consent.text : "";
+      // The agreement as a short list, one point per line.
+      var list = $("[data-consent-points]", root);
+      if (list) {
+        list.textContent = "";
+        ((consent && consent.points) || (consent ? [consent.text] : [])).forEach(function (t) {
+          var li = document.createElement("li"); li.textContent = t; list.appendChild(li);
+        });
+      }
       lastFill.cutoffLabel = cutoffText(station_.pricing.cutoffMs, station_.pricing.cutoffLabel);
       var period = Number(station_.pricing.periodMinutes) || 60;
       lastFill.perPeriod = periodShort(period);
@@ -315,6 +325,7 @@
     updateMeter(v);
     // Nothing came out because this card already has a power bank out: say so on the refund or released-hold message.
     $$("[data-card-has-one]", root).forEach(function (el) { el.hidden = !(v && v.cardHasOne); });
+    $$("[data-not-card-has-one]", root).forEach(function (el) { el.hidden = !!(v && v.cardHasOne); });
     // A rental keeps the price it was paid at: show its own price and period in the rules, not today's.
     if (v && v.pricePerPeriodPence) {
       $$('[data-money="pricePerPeriodPence"]', panels.active).forEach(function (el) { el.textContent = money(v.pricePerPeriodPence); });

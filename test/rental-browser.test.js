@@ -71,7 +71,7 @@ test("the rent page works end to end in a browser", { skip: !chromium && "Playwr
     assert.equal((await page.locator(".rent-price__now").textContent()).replace(/\s+/g, " ").trim(), "£3 per hour", "one big price, nothing else");
     assert.match(text, /£3\.00/);
     assert.match(text, /12 hours/);
-    assert.match(text, /£20\.00 non-return fee/);
+    assert.match(text, /A £20\.00 fee is charged to your card/);
     assert.match(text, /£40\.00/);
     assert.equal(await page.locator("#rent-form input[type=email]").count(), 0, "nothing to type before paying");
     assert.equal(await page.locator('[data-test="card"]').getAttribute("data-order"), "apple_pay,google_pay,card", "Apple Pay comes first and is selected");
@@ -158,7 +158,7 @@ test("the rent page works end to end in a browser", { skip: !chromium && "Playwr
     assert.equal(await page.locator("#rent-head h1").innerText(), "استأجر باور بانك");
     const formText = await page.locator("#rent-form").innerText();
     assert.equal((await page.locator(".rent-price__now").textContent()).replace(/\s+/g, " ").trim(), "£3 لكل ساعة");
-    assert.match(formText, /أوافق على شروط الإيجار/);
+    assert.match(formText, /بالمتابعة، فإنك توافق على شروط الإيجار/);
     assert.match(formText, /12 ساعة/);
     assert.match(formText, /£20\.00/);
     assert.equal(await page.locator('[data-test="card"]').getAttribute("data-locale"), "ar", "Stripe's form switches to Arabic too");
@@ -168,7 +168,7 @@ test("the rent page works end to end in a browser", { skip: !chromium && "Playwr
     assert.match(await page.locator('[data-state="active"]').innerText(), /خذ الباور بانك/);
     assert.match((await page.locator(".rent-meter").innerText()).replace(/\s+/g, " "), /£3\.00 حتى الآن/);
     const mine = (await rentals()).slice(0, (await rentals()).length - before)[0];
-    assert.match(mine.consent_text, /^أوافق على شروط الإيجار/, "the Arabic wording the customer saw is the one recorded");
+    assert.match(mine.consent_text, /^بالمتابعة، فإنك توافق على شروط الإيجار/, "the Arabic wording the customer saw is the one recorded");
     // The choice is remembered on this phone.
     await page.goto(`${BASE}/rent?station=AJ1`);
     await page.waitForSelector('[data-state="active"]:not([hidden])', { timeout: 10000 });
@@ -313,7 +313,8 @@ test("with a card hold, the page says it is a hold, takes only the rent at the e
   assert.equal((await page.locator("#pay-button").textContent()).replace(/\s+/g, " ").trim(), "Hold £20 and get a power bank →");
   const form = await page.locator("#rent-form").innerText();
   assert.match(form, /This is a hold, not a payment\./);
-  assert.match(form, /will hold £20\.00 on this card now/);
+  assert.match(form, /We hold £20\.00 on your card now/);
+  assert.equal(await page.locator("[data-consent-points] li").count(), 5, "the agreement is a short list, one point per line");
   assert.doesNotMatch(form, /refunded automatically/, "the up-front wording is hidden");
 
   await page.click("#pay-button");

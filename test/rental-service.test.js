@@ -19,7 +19,7 @@ test("station page: shows price and consent, and refuses an unknown or offline m
   assert.equal(ok.json.pricing.firstChargePence, 300);
   assert.equal(ok.json.pricing.nonReturnFeePence, 2000);
   assert.match(ok.json.consent.text, /12 hours/);
-  assert.match(ok.json.consent.text, /£20\.00 non-return fee/);
+  assert.match(ok.json.consent.text, /A £20\.00 fee is charged to your card, without you there/);
   assert.equal(ok.json.publishableKey, "pk_test_abc");
   assert.ok(!JSON.stringify(ok.json).includes("DTA59552"), "the supplier device id stays on the server");
   assert.equal((await h.service.getStation("NOPE")).status, 404);
@@ -69,7 +69,7 @@ test("start creates a 3.00 GBP payment that saves the card, on a customer, with 
   assert.equal(pi.metadata.kind, "first_hour");
   const row = await h.store.get(out.json.rentalId);
   assert.equal(row.status, S.CREATED);
-  assert.match(row.consent_text, /£20\.00 non-return fee/);
+  assert.match(row.consent_text, /A £20\.00 fee is charged to your card, without you there/);
   assert.equal(row.consent_version, h.version);
   assert.equal(row.access_hash.length, 64);
   assert.ok(!row.access_hash.includes(out.json.token), "only a hash of the token is kept");
@@ -693,7 +693,7 @@ test("a charge on a card with no saved payment method fails closed instead of gu
 test("Arabic: the station offers the consent in Arabic, and a rental started in Arabic records the Arabic wording", async () => {
   const h = setup();
   const st = (await h.service.getStation("AJ1")).json;
-  assert.match(st.consentAr.text, /^أوافق على شروط الإيجار/);
+  assert.match(st.consentAr.text, /^بالمتابعة، فإنك توافق على شروط الإيجار:/);
   assert.match(st.consentAr.text, /12 ساعة/);
   assert.match(st.consentAr.text, /£20\.00/);
   assert.notEqual(st.consentAr.version, st.consent.version);
