@@ -57,18 +57,22 @@
     errorTitle: "تعذّر علينا التحقق من الجهاز الآن.",
     errorText: "يرجى تحديث الصفحة بعد دقيقة. لم يتم خصم أي مبلغ منك. إذا استمرت المشكلة، راسلنا على <a href=\"mailto:peter@procuracharge.com\">peter@procuracharge.com</a>.",
     fastTag: "شحن فائق السرعة · الكابلات مدمجة",
-    consentLead: "بالدفع، فإنك تؤكد:",
+    consentLead: "بالمتابعة، فإنك توافق على شروط الإيجار:",
+    holdNote: "حجز مؤقت بقيمة <span data-money-short=\"holdPence\"></span> على بطاقتك. تدفع فقط مقابل الوقت الذي تستخدمه، ويُعاد إليك الباقي.",
+    cardHasOneTitle: "يوجد باور بانك مستأجر بهذه البطاقة بالفعل.",
     termsLink: "شروط الإيجار الكاملة (بالإنجليزية)",
     securePay: "دفع آمن",
     payButton: "ادفع <span data-money-short=\"firstChargePence\"></span> واستلم الباور بانك",
+    payButtonHold: "احجز <span data-money-short=\"holdPence\"></span> واستلم الباور بانك",
     assure: "إذا لم يخرج الباور بانك، نردّ لك المبلغ تلقائياً. تتم معالجة الدفع بأمان عبر Stripe.",
+    assureHold: "هذا حجز مؤقت وليس دفعة. تدفع فقط مقابل الوقت الذي تستخدمه: عند إعادة الباور بانك، يُخصم الإيجار من المبلغ المحجوز ويُعاد إليك الباقي<span data-hold-over>، ويُخصم أي مبلغ يزيد على <span data-money-short=\"holdPence\"></span> من بطاقتك</span>. إذا لم يخرج الباور بانك، يُلغى الحجز فوراً. تتم معالجة الدفع بأمان عبر Stripe.",
     activeLabel: "جاهز",
     activeTitle: "خذ الباور بانك",
     activeOut: "لقد خرج من الجهاز الآن. خذه من الفتحة المفتوحة.",
     activeSeated: "<strong>هل تجلس على طاولة؟</strong> سيُحضره لك أحد الموظفين.",
     soFarLabel: "حتى الآن",
     seated: "<strong>هل تجلس على طاولة؟</strong> نادِ أحد الموظفين وسيُحضر لك الباور بانك.",
-    activeRules: "أعِده إلى الجهاز خلال <strong data-text=\"cutoffLabel\"></strong>، أي قبل الساعة <strong data-text=\"deadline\"></strong>. كل <span data-text=\"periodLong\"></span> تكلّف <strong data-money=\"pricePerPeriodPence\"></strong> بحدّ أقصى <strong data-money=\"maxRentPence\"></strong> إجمالاً، ونخصم أي مبلغ إضافي من بطاقتك المحفوظة عند إعادته. بعد انتهاء المهلة تُطبَّق رسوم قدرها <strong data-money=\"nonReturnFeePence\"></strong>.",
+    activeRules: "أعِده إلى الجهاز خلال <strong data-text=\"cutoffLabel\"></strong>، أي قبل الساعة <strong data-text=\"deadline\"></strong>. كل <span data-text=\"periodLong\"></span> تكلّف <strong data-money=\"pricePerPeriodPence\"></strong> بحدّ أقصى <strong data-money=\"maxRentPence\"></strong> إجمالاً، ونخصم المبلغ المستحق من بطاقتك عند إعادته. بعد انتهاء المهلة تُطبَّق رسوم قدرها <strong data-money=\"nonReturnFeePence\"></strong>.",
     activeClose: "يمكنك إغلاق هذه الصفحة. امسح رمز الجهاز مرة أخرى في أي وقت لرؤيتها.",
     receiptLabel: "هل تريد إيصالاً؟ أضف بريدك الإلكتروني وسنرسله إليك. اختياري.",
     receiptSend: "إرسال",
@@ -80,6 +84,10 @@
     noReleaseTitle: "تعذّر إخراج باور بانك.",
     refundedText: "تم استرداد <strong data-text=\"refunded\"></strong> بالكامل. قد يستغرق ظهوره في كشف حسابك من 5 إلى 10 أيام عمل. لم يتم خصم أي مبلغ آخر منك.",
     tryAgain: "حاول مرة أخرى",
+    holdReleasedLabel: "أُلغي الحجز",
+    cardHasOneText: "يمكن استئجار باور بانك واحد فقط بكل بطاقة في الوقت نفسه. أعِد الباور بانك الأول، أو حاول مرة أخرى ببطاقة أخرى.",
+    holdReleasedText: "أُلغي الحجز على بطاقتك ولم يُخصم أي مبلغ. يحدد بنكك متى يظهر المبلغ في رصيدك المتاح، وغالباً يكون ذلك فوراً.",
+    holdReleasingText: "نقوم الآن بإلغاء الحجز على بطاقتك. لم يُخصم أي مبلغ. ستتحدّث هذه الصفحة عند الانتهاء.",
     refundingLabel: "جارٍ الاسترداد",
     refundingText: "نقوم الآن باسترداد مبلغك. ستتحدّث هذه الصفحة عند الانتهاء. لم يتم خصم أي مبلغ آخر منك.",
     lateLabel: "لم تتم الإعادة في الوقت المحدد",
@@ -105,6 +113,10 @@
   // Messages the script writes itself: [English, Arabic].
   var MSG = {
     paying: ["Paying...", "جارٍ الدفع..."],
+    holding: ["Confirming...", "جارٍ التأكيد..."],
+    heldLabel: ["Card hold confirmed", "تم تأكيد الحجز"],
+    waitLongHold: ["This is taking longer than usual. Please keep this page open and don't try again. If no power bank comes out, the hold on your card is released automatically.",
+      "يستغرق الأمر وقتاً أطول من المعتاد. يرجى إبقاء هذه الصفحة مفتوحة وعدم المحاولة مرة أخرى. إذا لم يخرج الباور بانك، يُلغى الحجز على بطاقتك تلقائياً."],
     confirmingLabel: ["Confirming payment", "جارٍ تأكيد الدفع"],
     paidLabel: ["Payment received", "تم استلام الدفع"],
     confirmingTitle: ["Confirming your payment", "جارٍ تأكيد دفعتك"],
@@ -205,6 +217,8 @@
     });
   }
   function fillMoney(pricing) {
+    // "anything over £5 goes on your card": only when the rent can come to more than the hold.
+    $$("[data-hold-over]", root).forEach(function (el) { el.hidden = !(pricing && pricing.holdPence > 0 && pricing.holdPence < pricing.maxRentPence); });
     $$("[data-money]", root).forEach(function (el) {
       var key = el.getAttribute("data-money");
       if (pricing && pricing[key] !== undefined) el.textContent = money(pricing[key]);
@@ -222,6 +236,14 @@
       fillMoney(station_.pricing);
       var consent = LANG === "ar" && station_.consentAr ? station_.consentAr : station_.consent;
       lastFill.consentText = consent ? consent.text : "";
+      // The agreement as a short list, one point per line.
+      var list = $("[data-consent-points]", root);
+      if (list) {
+        list.textContent = "";
+        ((consent && consent.points) || (consent ? [consent.text] : [])).forEach(function (t) {
+          var li = document.createElement("li"); li.textContent = t; list.appendChild(li);
+        });
+      }
       lastFill.cutoffLabel = cutoffText(station_.pricing.cutoffMs, station_.pricing.cutoffLabel);
       var period = Number(station_.pricing.periodMinutes) || 60;
       lastFill.perPeriod = periodShort(period);
@@ -301,6 +323,9 @@
 
   function applyView(v) {
     updateMeter(v);
+    // Nothing came out because this card already has a power bank out: say so on the refund or released-hold message.
+    $$("[data-card-has-one]", root).forEach(function (el) { el.hidden = !(v && v.cardHasOne); });
+    $$("[data-not-card-has-one]", root).forEach(function (el) { el.hidden = !!(v && v.cardHasOne); });
     // A rental keeps the price it was paid at: show its own price and period in the rules, not today's.
     if (v && v.pricePerPeriodPence) {
       $$('[data-money="pricePerPeriodPence"]', panels.active).forEach(function (el) { el.textContent = money(v.pricePerPeriodPence); });
@@ -316,12 +341,13 @@
   function render(v) {
     lastView = v;
     root.classList.toggle("is-staff", !!v.staff);
+    if (!v.staff) setHold(v.holdPence > 0);
     applyView(v);
     if (v.state === "awaiting_payment" || v.state === "releasing") {
       var long = Date.now() - waitStarted > 45000;
-      $("[data-waiting-label]", panels.waiting).textContent = msg(v.staff ? "staffLabel" : v.state === "awaiting_payment" ? "confirmingLabel" : "paidLabel");
+      $("[data-waiting-label]", panels.waiting).textContent = msg(v.staff ? "staffLabel" : v.state === "awaiting_payment" ? "confirmingLabel" : v.holdPence > 0 ? "heldLabel" : "paidLabel");
       $("[data-waiting-title]", panels.waiting).textContent = msg(v.state === "awaiting_payment" ? "confirmingTitle" : "releasingTitle");
-      $("[data-waiting-text]", panels.waiting).textContent = msg(long ? (v.staff ? "staffWaitLong" : "waitLong") : "waitShort");
+      $("[data-waiting-text]", panels.waiting).textContent = msg(long ? (v.staff ? "staffWaitLong" : v.holdPence > 0 ? "waitLongHold" : "waitLong") : "waitShort");
       show("waiting");
       pollTimer = setTimeout(poll, 2000);
       return;
@@ -355,6 +381,7 @@
       if (res.status === 503 && res.json.error === "not_configured") { $("[data-station-line]").textContent = LANG === "ar" ? "قريباً" : "Coming soon"; show("soon"); return; }
       if (res.status !== 200 || !res.json.ok) throw new Error("station " + res.status);
       station_ = res.json;
+      setHold(station_.pricing && station_.pricing.holdPence > 0);
       if (!hasSavedLang() && station_.station.lang && station_.station.lang !== LANG) setLang(station_.station.lang, false);
       $("[data-station-line]").textContent = station_.station.name;
       if (station_.available === false) { show("unavailable"); return; }
@@ -389,7 +416,9 @@
       if (!window.Stripe) throw new Error("Stripe.js did not load");
       stripe = window.Stripe(station_.publishableKey);
       elements = stripe.elements({
-        mode: "payment", amount: station_.pricing.firstChargePence, currency: station_.pricing.currency,
+        // With a card hold, Apple Pay and Google Pay show the hold amount and Stripe only authorises it (captureMethod manual).
+        mode: "payment", amount: station_.pricing.upfrontPence || station_.pricing.firstChargePence, currency: station_.pricing.currency,
+        captureMethod: holdOnPage ? "manual" : "automatic",
         setupFutureUsage: "off_session", paymentMethodTypes: ["card"], locale: LANG,
         appearance: { theme: "stripe", variables: { colorPrimary: "#0a0a0a", fontFamily: "system-ui, sans-serif", borderRadius: "10px" } },
       });
@@ -418,8 +447,29 @@
     payButton.disabled = on;
     var text = $(".btn-text", payButton);
     if (on) { text.textContent = label; return; }
-    text.innerHTML = LANG === "ar" ? AR.payButton : (text.getAttribute("data-en") || 'Pay <span data-money-short="firstChargePence"></span> and get a power bank');
+    var key = text.getAttribute("data-i18n") === "payButtonHold" ? "payButtonHold" : "payButton";
+    text.innerHTML = LANG === "ar" ? AR[key] : PAY_EN[key];
     if (station_ && station_.pricing) fillMoney(station_.pricing); // the amount on the button
+  }
+
+  // Card hold (pre-authorisation): the money is held on the card and only the rent is taken at the end. The page
+  // then talks about a hold, not a payment. Which one applies comes from the server: the station's settings for a
+  // new rental, the rental itself once there is one.
+  var PAY_EN = {
+    payButton: 'Pay <span data-money-short="firstChargePence"></span> and get a power bank',
+    payButtonHold: 'Hold <span data-money-short="holdPence"></span> and get a power bank',
+  };
+  var holdOnPage = false;
+  function setHold(on) {
+    holdOnPage = !!on;
+    root.classList.toggle("is-hold", holdOnPage);
+    var text = $(".btn-text", payButton), key = holdOnPage ? "payButtonHold" : "payButton";
+    if (text.getAttribute("data-i18n") === key) return;
+    text.setAttribute("data-i18n", key);
+    text.setAttribute("data-en", PAY_EN[key]);
+    // Rewrite the label unless it is showing a busy message ("Paying...").
+    if (text.querySelector("[data-money-short]") || !payButton.disabled) text.innerHTML = LANG === "ar" ? AR[key] : PAY_EN[key];
+    if (station_ && station_.pricing) fillMoney(station_.pricing);
   }
 
   function startOnServer() {
@@ -442,7 +492,7 @@
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     clearSay();
-    busy(true, msg("paying"));
+    busy(true, msg(holdOnPage ? "holding" : "paying"));
     elements.submit().then(function (r) {
       if (r && r.error) throw { shown: r.error.message || msg("checkDetails") };
       return current && current.clientSecret ? current : startOnServer();
@@ -546,7 +596,13 @@
   var rentalId = params.get("rental"), token = params.get("t");
   function stationDetails() {
     api("/api/rent/station?station=" + encodeURIComponent(station) + "&check=0").then(function (res) {
-      if (res.json && res.json.station) { station_ = res.json; $("[data-station-line]").textContent = res.json.station.name; refill(); }
+      if (res.json && res.json.station) {
+        station_ = res.json;
+        $("[data-station-line]").textContent = res.json.station.name;
+        // Reopening a rental (scanning again, or after returning it) keeps the machine's language, as on first opening.
+        if (!hasSavedLang() && station_.station.lang && station_.station.lang !== LANG) setLang(station_.station.lang, false);
+        refill();
+      }
     }).catch(function () {});
   }
   if (rentalId && token) {

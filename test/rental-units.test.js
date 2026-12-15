@@ -19,7 +19,8 @@ const { S } = require("../lib/rental/states");
 // ---- config -----------------------------------------------------------------------------------------------------
 test("config defaults are the spec's numbers, all in pence", () => {
   const c = loadConfig({});
-  assert.deepEqual(c.pricing, { periodMinutes: 60, pricePerPeriodPence: 300, firstChargePence: 300, maxRentPence: 2000, nonReturnFeePence: 2000, cutoffHours: 12, cutoffMinutesOverride: 0 });
+  assert.deepEqual(c.pricing, { periodMinutes: 60, pricePerPeriodPence: 300, firstChargePence: 300, maxRentPence: 2000, nonReturnFeePence: 2000, holdPence: 500, cutoffHours: 12, cutoffMinutesOverride: 0 });
+  assert.equal(c.timing.settleRetryMinutes, 1440, "a declined card is tried again a day later, not an hour later");
   assert.equal(cutoffMs(c), 12 * 3600e3);
   assert.equal(c.currency, "gbp");
   assert.equal(pricing.maxTotalPence(c.pricing), 4000);

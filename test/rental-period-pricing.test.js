@@ -35,11 +35,11 @@ test("the page and the agreement show the price per 30 minutes, in English and A
   assert.equal(out.json.pricing.pricePerPeriodPence, 225);
   assert.equal(out.json.pricing.periodMinutes, 30);
   assert.equal(out.json.pricing.firstChargePence, 225);
-  assert.match(out.json.consent.text, /£2\.25 now, and later, without me present, £2\.25 for each further 30 minutes or part of it \(rent is never more than £20\.00\)/);
-  assert.match(consentTextAr(h.config), /عن كل 30 دقيقة إضافية أو جزء منها/);
-  // With the default hourly price, the wording is exactly what customers agreed to before this setting existed.
+  assert.match(out.json.consent.text, /You pay £2\.25 now\. After that it's £2\.25 per 30 minutes \(or part of it\), charged to your card when you return the power bank, without you there\. Rent is never more than £20\.00\./);
+  assert.match(consentTextAr(h.config), /عن كل 30 دقيقة أو جزء منها/);
+  assert.deepEqual(out.json.consent.points.join(" "), out.json.consent.text.replace(/^By continuing, you agree to the rental terms: /, ""), "the list on the page is the agreement, word for word");
   const hourly = await setup().service.getStation("AJ1", { check: false });
-  assert.match(hourly.json.consent.text, /£3\.00 for each further started hour \(rent/);
+  assert.match(hourly.json.consent.text, /£3\.00 per hour \(or part of an hour\)/);
 });
 
 test("2.25 per 30 minutes: 2.25 up front, then each started 30 minutes, capped at 20.00", async () => {
@@ -68,7 +68,7 @@ test("2.25 per 30 minutes: not back by the cut-off means the 20.00 cap plus the 
 test("a rental keeps the price it was taken at: a price change never touches rentals already out", async () => {
   const h = setup(); // taken at 3.00 per hour
   const r = await h.rentUntilActive();
-  assert.deepEqual((await h.store.get(r.rentalId)).price_terms, { periodMinutes: 60, pricePerPeriodPence: 300, firstChargePence: 300, maxRentPence: 2000, nonReturnFeePence: 2000 });
+  assert.deepEqual((await h.store.get(r.rentalId)).price_terms, { periodMinutes: 60, pricePerPeriodPence: 300, firstChargePence: 300, maxRentPence: 2000, nonReturnFeePence: 2000, holdPence: 0 });
   // The price changes to 2.25 per 30 minutes while it is out (a new deploy with new settings).
   const after = createService({ store: h.store, supplier: h.supplier, stripe: h.stripe, config: loadConfig({ ...ENV, ...HALF }), now: () => h.clock.t });
   h.advance(70 * MIN);

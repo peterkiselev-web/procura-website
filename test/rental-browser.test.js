@@ -17,6 +17,7 @@ const ENV = {
   ...process.env, PORT: String(PORT), STRIPE_FAKE: "yes", STRIPE_SECRET_KEY: "rk_test_fake", STRIPE_PUBLISHABLE_KEY: "pk_test_fake",
   STRIPE_WEBHOOK_SECRET: "whsec_test_fake", STATIONS: "AJ1=DTA59552", SITE_URL: BASE, SUPPLIER_MODE: "fake", RENTAL_STORE: "memory",
   ADMIN_PASSWORD: "local-test-password", STAFF_CODES: "Sara:SARA-7QK4-92ZD", RENTAL_POLL_INTERVAL_SECONDS: "10", DEV_JOBS_EVERY_MS: "60000", RENTAL_RELEASE_TIMEOUT_SECONDS: "10",
+  RENTAL_HOLD_PENCE: "0", // this test covers paying up front; the card hold has its own browser test below
 };
 for (const k of ["CONTEXT", "NETLIFY", "AWS_LAMBDA_FUNCTION_NAME", "LAMBDA_TASK_ROOT"]) delete ENV[k];
 
@@ -70,7 +71,7 @@ test("the rent page works end to end in a browser", { skip: !chromium && "Playwr
     assert.equal((await page.locator(".rent-price__now").textContent()).replace(/\s+/g, " ").trim(), "£3 per hour", "one big price, nothing else");
     assert.match(text, /£3\.00/);
     assert.match(text, /12 hours/);
-    assert.match(text, /£20\.00 non-return fee/);
+    assert.match(text, /A £20\.00 fee is charged to your card/);
     assert.match(text, /£40\.00/);
     assert.equal(await page.locator("#rent-form input[type=email]").count(), 0, "nothing to type before paying");
     assert.equal(await page.locator('[data-test="card"]').getAttribute("data-order"), "apple_pay,google_pay,card", "Apple Pay comes first and is selected");
@@ -157,7 +158,7 @@ test("the rent page works end to end in a browser", { skip: !chromium && "Playwr
     assert.equal(await page.locator("#rent-head h1").innerText(), "استأجر باور بانك");
     const formText = await page.locator("#rent-form").innerText();
     assert.equal((await page.locator(".rent-price__now").textContent()).replace(/\s+/g, " ").trim(), "£3 لكل ساعة");
-    assert.match(formText, /أوافق على شروط الإيجار/);
+    assert.match(formText, /بالمتابعة، فإنك توافق على شروط الإيجار/);
     assert.match(formText, /12 ساعة/);
     assert.match(formText, /£20\.00/);
     assert.equal(await page.locator('[data-test="card"]').getAttribute("data-locale"), "ar", "Stripe's form switches to Arabic too");
@@ -167,7 +168,7 @@ test("the rent page works end to end in a browser", { skip: !chromium && "Playwr
     assert.match(await page.locator('[data-state="active"]').innerText(), /خذ الباور بانك/);
     assert.match((await page.locator(".rent-meter").innerText()).replace(/\s+/g, " "), /£3\.00 حتى الآن/);
     const mine = (await rentals()).slice(0, (await rentals()).length - before)[0];
-    assert.match(mine.consent_text, /^أوافق على شروط الإيجار/, "the Arabic wording the customer saw is the one recorded");
+    assert.match(mine.consent_text, /^بالمتابعة، فإنك توافق على شروط الإيجار/, "the Arabic wording the customer saw is the one recorded");
     // The choice is remembered on this phone.
     await page.goto(`${BASE}/rent?station=AJ1`);
     await page.waitForSelector('[data-state="active"]:not([hidden])', { timeout: 10000 });
@@ -281,4 +282,153 @@ test("before the payment settings are in, the page sends people to the machine's
   assert.match(text, /screen on the machine/);
   assert.match(text, /You have not been charged/);
   assert.equal(await page.locator("#rent-form").isHidden(), true);
+});
+
+test("with a card hold, the page says it is a hold, takes only the rent at the end, and releases the hold if nothing comes out", { skip: !chromium && "Playwright is not installed", timeout: 120000 }, async (t) => {
+  const port = PORT + 300, base = `http://localhost:${port}`;
+  const env = { ...ENV, PORT: String(port), SITE_URL: base, RENTAL_HOLD_PENCE: "2000", RENTAL_PERIOD_MINUTES: "30", RENTAL_PRICE_PER_PERIOD_PENCE: "225" };
+  const server = spawn(process.execPath, [path.join(__dirname, "..", "server.js")], { env, stdio: ["ignore", "pipe", "pipe"] });
+  let log = "";
+  server.stdout.on("data", (d) => { log += d; });
+  server.stderr.on("data", (d) => { log += d; });
+  t.after(() => server.kill());
+  for (let i = 0; i < 50 && !log.includes("running at"); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.match(log, /Rental: ready/, log);
+  const p2 = (p) => fetch(base + p, { method: "POST" }).then((r) => r.json());
+  const g2 = (p) => fetch(base + p).then((r) => r.json());
+  const rentals = async () => (await g2("/__dev/rentals")).rentals;
+
+  let browser;
+  try { browser = await chromium.launch(); } catch (e) { t.skip("no browser available: " + e.message); return; }
+  t.after(() => browser.close());
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  await page.route("**/*", (route) => (new URL(route.request().url()).hostname === "localhost" ? route.continue() : route.abort()));
+  page.on("pageerror", (e) => errors.push(e.message));
+
+  await page.goto(`${base}/rent?station=AJ1`);
+  await page.waitForSelector("#rent-form:not([hidden])");
+  await page.waitForFunction(() => !document.getElementById("pay-button").disabled, null, { timeout: 5000 });
+  assert.equal((await page.locator("#pay-button").textContent()).replace(/\s+/g, " ").trim(), "Hold £20 and get a power bank →");
+  const form = await page.locator("#rent-form").innerText();
+  assert.match(form, /This is a hold, not a payment\./);
+  assert.match(form, /We hold £20\.00 on your card now/);
+  assert.equal(await page.locator("[data-consent-points] li").count(), 5, "the agreement is a short list, one point per line");
+  assert.doesNotMatch(form, /refunded automatically/, "the up-front wording is hidden");
+
+  await page.click("#pay-button");
+  await page.waitForSelector('[data-state="active"]:not([hidden])', { timeout: 20000 });
+  assert.match((await page.locator(".rent-meter").innerText()).replace(/\s+/g, " "), /£2\.25 so far/);
+  let [mine] = await rentals();
+  assert.equal(mine.paid_pence, 0, "held, not taken");
+
+  await p2(`/__dev/supplier/return?tradeNo=${mine.trade_no}&minutes=70`);
+  for (let i = 0; i < 15; i++) {
+    await g2("/__dev/jobs");
+    [mine] = await rentals();
+    if (mine.status === "settled") break;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  assert.equal(mine.status, "settled");
+  assert.equal(mine.paid_pence, 675, "only the rent was taken from the hold");
+  await page.goto(`${base}/rent?station=AJ1`);
+  await page.waitForSelector('[data-state="returned"]:not([hidden])', { timeout: 10000 });
+  assert.match(await page.locator('[data-state="returned"]').innerText(), /£6\.75/);
+
+  // Arabic: the button and the hold wording switch too.
+  await page.click('[data-action="again"]');
+  await page.waitForSelector("#rent-form:not([hidden])");
+  await page.click('[data-lang="ar"]');
+  assert.match(await page.locator("#pay-button").textContent(), /احجز £20 واستلم الباور بانك/);
+  assert.match(await page.locator("#rent-form").innerText(), /هذا حجز مؤقت وليس دفعة/);
+  await page.click('[data-lang="en"]');
+
+  // The machine never releases: the hold is released and the page says nothing was taken.
+  await p2("/__dev/supplier/machine?deviceId=DTA59552&neverRelease=1");
+  await page.goto(`${base}/rent?station=AJ1`);
+  await page.waitForSelector("#rent-form:not([hidden])");
+  await page.waitForFunction(() => !document.getElementById("pay-button").disabled, null, { timeout: 5000 });
+  await page.click("#pay-button");
+  await page.waitForSelector('[data-state="refunded"]:not([hidden])', { timeout: 40000 });
+  const refunded = await page.locator('[data-state="refunded"]').innerText();
+  assert.match(refunded, /The hold on your card has been released and nothing was taken/);
+  assert.doesNotMatch(refunded, /has been refunded in full/);
+  assert.ok((await rentals()).some((r) => r.status === "release_failed_refunded" && r.refunded_pence === 0));
+  assert.deepEqual(errors, []);
+});
+
+test("a machine set to Arabic: every screen of a card-hold rental stays in Arabic, also when the page is opened again", { skip: !chromium && "Playwright is not installed", timeout: 120000 }, async (t) => {
+  const port = PORT + 400, base = `http://localhost:${port}`;
+  const env = { ...ENV, PORT: String(port), SITE_URL: base, RENTAL_HOLD_PENCE: "500", RENTAL_PERIOD_MINUTES: "30", RENTAL_PRICE_PER_PERIOD_PENCE: "225",
+    STATIONS: JSON.stringify({ AJ1: { deviceId: "DTA59552", name: "Al Jawhara", lang: "ar" } }) };
+  const server = spawn(process.execPath, [path.join(__dirname, "..", "server.js")], { env, stdio: ["ignore", "pipe", "pipe"] });
+  let log = "";
+  server.stdout.on("data", (d) => { log += d; });
+  server.stderr.on("data", (d) => { log += d; });
+  t.after(() => server.kill());
+  for (let i = 0; i < 50 && !log.includes("running at"); i++) await new Promise((r) => setTimeout(r, 100));
+  const g2 = (p) => fetch(base + p).then((r) => r.json());
+  const p2 = (p) => fetch(base + p, { method: "POST" }).then((r) => r.json());
+  let browser;
+  try { browser = await chromium.launch(); } catch (e) { t.skip("no browser available: " + e.message); return; }
+  t.after(() => browser.close());
+  // Latin words that may stay in Latin letters inside the Arabic page.
+  const OK = new Set(["Stripe", "Procura", "JUKIE", "Experiences", "Ltd", "Charge", "Al", "Jawhara", "English"]);
+  const english = (s) => (s.match(/[A-Za-z]{2,}/g) || []).filter((w) => !OK.has(w));
+  const errors = [];
+  const newPage = async (sameCard) => {
+    const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    await page.route("**/*", (route) => {
+      const u = new URL(route.request().url());
+      if (u.hostname !== "localhost") return route.abort();
+      if (sameCard && u.pathname === "/__dev/stripe/pay") { u.searchParams.set("pm", "pm_one_card"); return route.continue({ url: u.toString() }); }
+      return route.continue();
+    });
+    page.on("pageerror", (e) => errors.push(e.message));
+    return page;
+  };
+  const arabic = async (page, sel, what) => {
+    assert.equal(await page.locator("#rent").getAttribute("dir"), "rtl", `${what}: right to left`);
+    const text = await page.locator(sel).innerText();
+    assert.deepEqual(english(text), [], `${what}: no English left: ${text}`);
+    return text;
+  };
+
+  const page = await newPage(true);
+  await page.goto(`${base}/rent?station=AJ1`);
+  await page.waitForSelector("#rent-form:not([hidden])");
+  await page.waitForFunction(() => !document.getElementById("pay-button").disabled, null, { timeout: 5000 });
+  const form = await arabic(page, "#rent-form", "form");
+  assert.match(form, /حجز مؤقت بقيمة £5 على بطاقتك/);
+  assert.match(form, /يُخصم الفرق من بطاقتك/);
+  assert.equal(await page.locator("[data-consent-points] li").count(), 5);
+  assert.match(await page.locator("#pay-button").textContent(), /احجز £5 واستلم الباور بانك/);
+  await page.click("#pay-button");
+  await page.waitForSelector('[data-state="active"]:not([hidden])', { timeout: 20000 });
+  await arabic(page, '[data-state="active"]', "power bank out");
+
+  // The same card again on another phone: nothing comes out, and the screen says why, in Arabic.
+  const other = await newPage(true);
+  await other.goto(`${base}/rent?station=AJ1`);
+  await other.waitForSelector("#rent-form:not([hidden])");
+  await other.waitForFunction(() => !document.getElementById("pay-button").disabled, null, { timeout: 5000 });
+  await other.click("#pay-button");
+  await other.waitForSelector('[data-state="refunded"]:not([hidden])', { timeout: 30000 });
+  const refused = await arabic(other, '[data-state="refunded"]', "card already has one");
+  assert.match(refused, /^أُلغي الحجز\s+يوجد باور بانك مستأجر بهذه البطاقة بالفعل\./, "leads with the card message");
+
+  // Returned after 1 hour 25: the page opened again (as when scanning the code again) is still Arabic.
+  const [mine] = (await g2("/__dev/rentals")).rentals.filter((r) => r.status === "active");
+  await p2(`/__dev/supplier/return?tradeNo=${mine.trade_no}&minutes=85`);
+  for (let i = 0; i < 15; i++) {
+    await g2("/__dev/jobs");
+    if ((await g2("/__dev/rentals")).rentals.find((r) => r.id === mine.id).status === "settled") break;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  await page.goto(`${base}/rent?station=AJ1`);
+  await page.waitForSelector('[data-state="returned"]:not([hidden])', { timeout: 10000 });
+  await page.waitForFunction(() => document.getElementById("rent").getAttribute("dir") === "rtl", null, { timeout: 5000 });
+  assert.match(await arabic(page, '[data-state="returned"]', "returned"), /£6\.75/);
+  assert.deepEqual(errors, []);
 });

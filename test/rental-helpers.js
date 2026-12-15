@@ -14,6 +14,8 @@ const HOUR = 3600e3, MIN = 60e3;
 const ENV = {
   STRIPE_SECRET_KEY: "rk_test_abc", STRIPE_PUBLISHABLE_KEY: "pk_test_abc", STRIPE_WEBHOOK_SECRET: "whsec_test_fake",
   STATIONS: "AJ1=DTA59552", SITE_URL: "https://procuracharge.com", SUPPLIER_MODE: "fake", RENTAL_STORE: "memory",
+  // Most tests cover paying the first period up front. The card hold has its own tests (rental-hold.test.js).
+  RENTAL_HOLD_PENCE: "0",
 };
 
 function setup(envOverrides = {}) {
